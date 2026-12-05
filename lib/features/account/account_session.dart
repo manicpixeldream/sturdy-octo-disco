@@ -4,9 +4,41 @@ import 'package:flutter/foundation.dart';
 
 typedef Account = ({String uid, String email, bool verified});
 
+typedef TeamMembership = ({String? teamId, bool cached});
+
+/// Only a server snapshot can grant or revoke access. During a connection
+/// interruption, keep the team confirmed by this subscription until it recovers.
+Stream<TeamMembership> confirmedMembership(
+  Stream<TeamMembership> snapshots, {
+  Duration initialTimeout = const Duration(seconds: 15),
+}) {
+  TeamMembership? confirmed;
+  return snapshots
+      .map((event) {
+        if (!event.cached) {
+          confirmed = event;
+          return event;
+        }
+        final teamId = confirmed?.teamId;
+        return teamId == null ? null : (teamId: teamId, cached: true);
+      })
+      .where((event) => event != null)
+      .cast<TeamMembership>()
+      .distinct()
+      .timeout(
+        initialTimeout,
+        onTimeout: (sink) {
+          if (confirmed == null) {
+            sink.addError(StateError('Could not check team membership.'));
+            sink.close();
+          }
+        },
+      );
+}
+
 abstract interface class AccountSession {
   Stream<Account?> accounts();
-  Stream<String?> membership(String uid);
+  Stream<TeamMembership> membership(String uid);
   Future<void> signIn(String email, String password);
   bool get supportsGoogleSignIn;
   Future<void> signInWithGoogle();
@@ -43,30 +75,17 @@ class FirebaseAccountSession implements AccountSession {
       _firestore.collection('memberships').doc(uid);
 
   @override
-  Stream<String?> membership(String uid) {
-    var confirmed = false;
-    return _membership(uid)
+  Stream<TeamMembership> membership(String uid) => confirmedMembership(
+    _membership(uid)
         .snapshots(includeMetadataChanges: true)
-        .where(
-          (snapshot) =>
-              !snapshot.metadata.isFromCache &&
-              !snapshot.metadata.hasPendingWrites,
-        )
-        .map((snapshot) {
-          confirmed = true;
-          return snapshot.data()?['teamId'] as String?;
-        })
-        .distinct()
-        .timeout(
-          const Duration(seconds: 15),
-          onTimeout: (sink) {
-            if (!confirmed) {
-              sink.addError(StateError('Could not check team membership.'));
-              sink.close();
-            }
-          },
-        );
-  }
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+        .map(
+          (snapshot) => (
+            teamId: snapshot.data()?['teamId'] as String?,
+            cached: snapshot.metadata.isFromCache,
+          ),
+        ),
+  );
 
   @override
   Future<void> signIn(String email, String password) async {

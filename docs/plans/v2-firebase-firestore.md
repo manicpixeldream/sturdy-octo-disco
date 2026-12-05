@@ -1,6 +1,6 @@
 # v2 — Firebase and Firestore
 
-**Status:** FlutterFire bootstrap, email Auth + team invites, and the Firestore read path are implemented. Firebase setup and browser smoke are pending. Shared writes are implemented in code and await rollout. Offline persistence remains open.
+**Status:** FlutterFire bootstrap, email Auth + team invites, and the Firestore read path are implemented. Firebase setup and browser smoke are pending. Shared writes are implemented in code and await rollout. Offline reads are enabled for a workspace opened online. Live device smoke is pending.
 
 **Purpose:** Accounts, shared team data, real-time sync, storage, and notifications.
 
@@ -48,7 +48,7 @@ v1 already routes UI → controllers → **interfaces** → mocks. v2 adds imple
 
 - Add `Firestore*Repository` (and Auth-backed session) using streams for live updates.
 - Wire providers to Firestore impls in production; keep mocks for unit tests and local demos.
-- Turn on Firestore offline persistence for practice rooms with poor signal.
+- Keep an already authorized workspace readable from the Firestore cache during a connection interruption.
 - Team chat, task queues, and readiness sync across teammates’ devices.
 
 ### Data model (maps from v1 `toMap`/`fromMap`)
@@ -80,7 +80,7 @@ Suggested tags: `v2.1`, `v2.2`, … (or keep working on a `v2` branch until a re
 4. **Write path + real-time UX** — in progress.
    Task completion, shared chat, captain/coach role assignments, and participant
    follow-ups are implemented. Task snapshots update shared readiness.
-   Transactions require a connection. Offline behavior and persistence remain open.
+   Transactions require a connection. An already authorized workspace can display cached data with a connection notice.
 
 5. **Storage**  
    Upload case packet PDFs and exhibit images to Firebase Storage; link from case models.
@@ -194,7 +194,24 @@ node tool/import_harmon.mjs YOUR_FIREBASE_PROJECT YOUR_TEAM_ID /tmp/gavel-harmon
 - [x] Let rostered participants assign practice follow-ups to fellow participants and keep the draft on failure.
 - [x] Verify role assignments and follow-ups with Flutter analysis, 276 Flutter tests, the web build, and seven emulator rules tests. The Harmon seed imported 76 records.
 - [ ] Deploy the reviewed rules and verify assignments and follow-ups across two signed-in team accounts.
-- [ ] Verify offline behavior and enable persistence as appropriate.
+- [x] Configure Firestore disk persistence on iOS and Android and keep web team data in memory. Hold the active workspace open on cached snapshots after server confirmation.
+- [ ] Smoke test offline reads and reconnect on a configured team and a physical device.
+
+### Offline smoke
+
+1. Sign in online and open Case, Team, and Profile for a seeded team. Turn off
+   the connection while Gavel stays open. Check that recently viewed data is
+   still readable and the cached-data notice appears when Firestore detects the interruption.
+2. Try completing an assigned task or sending a message. Check that it is not
+   shown as confirmed, and that a failed write can be retried after reconnecting.
+3. Reconnect and confirm the notice clears. Use a second signed-in team account
+   to verify that a retried write appears only once.
+4. Reload or sign out while offline. Confirm cached membership does not admit
+   anyone to a team. On reconnect, a server-confirmed removal closes the workspace.
+
+Only records already cached are available during an interruption. Web uses an
+in-memory team cache. Native uses Firestore disk persistence. A new app session
+still needs a server-confirmed membership before it opens a shared workspace.
 
 ## Done checklist (per slice)
 

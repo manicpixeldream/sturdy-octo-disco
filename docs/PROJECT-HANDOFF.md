@@ -78,14 +78,14 @@ timing. Historical reset and SDK notes are preserved as milestone records.
 | Release status, historical reviews, and device test commands gave conflicting instructions. | Separate verified alpha from the pending tag, distinguish demo from shared behavior, and document that native integration tests still need a Dart runner. CI builds both web entry points. |
 
 Live setup is deferred. Auth is configured, but the Firebase project has no
-default Firestore database or published rules. Offline Firestore persistence and physical device validation are still planned.
+default Firestore database or published rules. Offline reads are implemented for an already verified workspace. Manual offline checks and physical device validation are still planned.
 
 ## Next steps
 
 Use the root [plan.md](../plan.md) agent routing table. Detailed plans live under [docs/plans/](plans/).
 
 1. Tag the verified web alpha when ready to publish. The [alpha completion record](plans/v1-alpha.md) captures the hosted checks.
-2. Continue [v2 Firebase / Firestore](plans/v2-firebase-firestore.md) with live team verification after Firebase setup, followed by offline behavior and persistence.
+2. Continue [v2 Firebase / Firestore](plans/v2-firebase-firestore.md) with live team and offline verification after Firebase setup.
 3. v3 iPhone + Android device testing (former Beta): [plans/v3-mobile-device-testing.md](plans/v3-mobile-device-testing.md).
 4. v4 ChatGPT LLM (former plan “v3”): [plans/v4-chatgpt-llm.md](plans/v4-chatgpt-llm.md).
 5. v5 pre-launch / later ideas: [plans/v5-prelaunch-and-future.md](plans/v5-prelaunch-and-future.md).

@@ -48,6 +48,7 @@ class GavelApp extends StatefulWidget {
     this.onSignOut,
     this.accountEmail,
     this.sharedMemberId,
+    this.showingCachedTeamData = false,
     this.persistsLocalWork = true,
     this.storage,
     this.clock,
@@ -69,6 +70,7 @@ class GavelApp extends StatefulWidget {
   final Future<void> Function()? onSignOut;
   final String? accountEmail;
   final String? sharedMemberId;
+  final bool showingCachedTeamData;
   final bool persistsLocalWork;
   final WorkspaceStorage? storage;
   final Clock? clock;
@@ -96,6 +98,7 @@ class _GavelAppState extends State<GavelApp> {
     accountEmail: widget.accountEmail,
     persistsLocalWork: widget.persistsLocalWork,
   );
+  late final WorkspaceStorage? _storage = widget.storage;
   late final ThemeController _theme = ThemeController();
   late final SessionController _session;
   late final CaseController _case;
@@ -111,7 +114,7 @@ class _GavelAppState extends State<GavelApp> {
   void initState() {
     super.initState();
     final clock = widget.clock ?? Clock();
-    final storage = widget.storage;
+    final storage = _storage;
     final savedStart = storage?.read(
       'start',
       (value) => DateTime.parse(value as String),
@@ -236,36 +239,57 @@ class _GavelAppState extends State<GavelApp> {
           theme: themeController.variant.data,
           routerConfig: _router,
           builder: (context, child) {
-            final storage = widget.storage;
-            if (storage == null) return child!;
+            final storage = _storage;
+            Widget withNotices(bool storageFailed, Widget content) {
+              final colors = Theme.of(context).colorScheme;
+              return Column(
+                children: [
+                  if (widget.showingCachedTeamData)
+                    _WorkspaceNotice(
+                      color: colors.secondaryContainer,
+                      message: 'Showing cached team data. Reconnect to make shared changes.',
+                    ),
+                  if (storageFailed)
+                    _WorkspaceNotice(
+                      color: colors.errorContainer,
+                      message: 'Browser storage is unavailable. Changes may be lost on reload.',
+                    ),
+                  Expanded(
+                    key: const ValueKey('workspace_content'),
+                    child: content,
+                  ),
+                ],
+              );
+            }
+
+            if (storage == null) return withNotices(false, child!);
             return ValueListenableBuilder<bool>(
               valueListenable: storage.saveFailed,
               child: child,
-              builder: (context, failed, child) => Column(
-                children: [
-                  if (failed)
-                    Material(
-                      color: Theme.of(context).colorScheme.errorContainer,
-                      child: SafeArea(
-                        bottom: false,
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: const Text(
-                              'Browser storage is unavailable. Changes may be lost on reload.',
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Expanded(child: child!),
-                ],
-              ),
+              builder: (_, failed, child) => withNotices(failed, child!),
             );
           },
         ),
       ),
     );
   }
+}
+
+class _WorkspaceNotice extends StatelessWidget {
+  const _WorkspaceNotice({required this.color, required this.message});
+
+  final Color color;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color,
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Semantics(liveRegion: true, child: Text(message)),
+      ),
+    ),
+  );
 }

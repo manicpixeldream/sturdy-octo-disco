@@ -8,23 +8,22 @@ import 'package:material_ui/material_ui.dart';
 
 class _Session implements AccountSession {
   final auth = StreamController<Account?>();
-  final teams = <String, StreamController<String?>>{};
+  final teams = <String, StreamController<TeamMembership>>{};
   final joins = <(String, String)>[];
 
   @override
   Stream<Account?> accounts() => auth.stream;
 
   @override
-  Stream<String?> membership(String uid) async* {
-    yield null;
-    yield* teams.putIfAbsent(uid, StreamController<String?>.broadcast).stream;
-  }
+  Stream<TeamMembership> membership(String uid) => confirmedMembership(
+    teams.putIfAbsent(uid, StreamController<TeamMembership>.broadcast).stream,
+  );
 
   @override
   Future<void> joinTeam(String uid, String code) async {
     joins.add((uid, code));
     if (code == 'invalid') throw const InviteUnavailable();
-    teams[uid]!.add('trial-team');
+    teams[uid]!.add((teamId: 'trial-team', cached: false));
   }
 
   var googleAttempts = 0;
@@ -62,8 +61,11 @@ void main() {
     await tester.pumpWidget(
       AccountGate(
         session: session,
-        workspace: (account, teamId) =>
-            MaterialApp(home: Scaffold(body: Text('${account.uid}/$teamId'))),
+        workspace: (account, teamId, cached) => MaterialApp(
+          home: Scaffold(
+            body: Text('${account.uid}/$teamId${cached ? ' cached' : ''}'),
+          ),
+        ),
       ),
     );
 
@@ -81,6 +83,14 @@ void main() {
     expect(session.teams, isEmpty);
 
     session.auth.add((uid: account.uid, email: account.email, verified: true));
+    await tester.pump();
+    await tester.pump();
+    session.teams['first']!.add((teamId: 'stale-team', cached: true));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('first/stale-team'), findsNothing);
+    expect(find.text('Join your team'), findsNothing);
+    session.teams['first']!.add((teamId: null, cached: false));
     await tester.pumpAndSettle();
     expect(find.text('Join your team'), findsOneWidget);
 
@@ -94,14 +104,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.joins, [('first', 'invalid'), ('first', 'sample-invite')]);
     expect(find.text('first/trial-team'), findsOneWidget);
+    session.teams['first']!.add((teamId: 'stale-other-team', cached: true));
+    await tester.pumpAndSettle();
+    expect(find.text('first/trial-team cached'), findsOneWidget);
+    session.teams['first']!.add((teamId: 'trial-team', cached: false));
+    await tester.pumpAndSettle();
+    expect(find.text('first/trial-team'), findsOneWidget);
 
     session.auth.add((
       uid: 'second',
       email: 'other@example.com',
       verified: true,
     ));
+    await tester.pump();
+    await tester.pump();
+    session.teams['second']!.add((teamId: null, cached: false));
     await tester.pumpAndSettle();
-    expect(find.text('first/trial-team'), findsNothing);
+    expect(find.textContaining('first/trial-team'), findsNothing);
     expect(find.text('Join your team'), findsOneWidget);
 
     await tester.tap(find.text('Sign out'));
@@ -121,7 +140,7 @@ void main() {
     await tester.pumpWidget(
       AccountGate(
         session: session,
-        workspace: (_, _) => const Text('Workspace'),
+        workspace: (_, _, _) => const Text('Workspace'),
       ),
     );
     session.auth.add(null);
@@ -131,6 +150,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Allow pop-ups'), findsOneWidget);
     await tester.tap(find.text('Sign in with Google'));
+    await tester.pump();
+    await tester.pump();
+    session.teams['google']!.add((teamId: null, cached: false));
     await tester.pumpAndSettle();
     expect(session.googleAttempts, 2);
     expect(find.text('Join your team'), findsOneWidget);

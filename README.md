@@ -22,8 +22,9 @@ or reopen their own tasks, and rostered members can post in Team Chat.
 Shared messages can link tasks and exhibits. Captains and coaches can assign
 trial roles and create the responsibility tasks in one operation. Rostered
 practice participants can assign follow-ups to fellow participants. Shared
-writes require the deployed Firestore rules and a connection. Private drafts
-stay in the browser. See the
+writes require the deployed Firestore rules and a connection. An open workspace
+can show previously loaded team data during a connection interruption. Private
+browser drafts stay on the device. See the
 [team seed instructions](docs/plans/v2-firebase-firestore.md#seed-and-verify-a-team)
 for a sample workspace.
 

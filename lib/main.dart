@@ -41,6 +41,11 @@ void main() {
         await Firebase.initializeApp(
           options: DefaultFirebaseOptions.currentPlatform,
         );
+        if (!kIsWeb) {
+          FirebaseFirestore.instance.settings = const Settings(
+            persistenceEnabled: true,
+          );
+        }
       },
       workspace: (_) => _sharedWorkspace(),
     ),
@@ -54,7 +59,7 @@ Widget _sharedWorkspace() {
   );
   return AccountGate(
     session: session,
-    workspace: (account, teamId) {
+    workspace: (account, teamId, cached) {
       final cloud = FirestoreWorkspace(FirebaseFirestore.instance, teamId);
       final storage = openWorkspaceStorage(namespace: '${account.uid}.$teamId');
       return GavelApp(
@@ -63,6 +68,7 @@ Widget _sharedWorkspace() {
         onSignOut: session.signOut,
         accountEmail: account.email,
         sharedMemberId: account.uid,
+        showingCachedTeamData: cached,
         caseRepository: cloud.cases,
         caseBriefService: cloud.cases,
         teamRepository: cloud.team,

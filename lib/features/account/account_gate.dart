@@ -11,7 +11,7 @@ class AccountGate extends StatefulWidget {
   });
 
   final AccountSession session;
-  final Widget Function(Account account, String teamId) workspace;
+  final Widget Function(Account account, String teamId, bool cached) workspace;
 
   @override
   State<AccountGate> createState() => _AccountGateState();
@@ -61,26 +61,32 @@ class _MembershipGate extends StatefulWidget {
 
   final AccountSession session;
   final Account account;
-  final Widget Function(Account account, String teamId) workspace;
+  final Widget Function(Account account, String teamId, bool cached) workspace;
 
   @override
   State<_MembershipGate> createState() => _MembershipGateState();
 }
 
 class _MembershipGateState extends State<_MembershipGate> {
-  late Stream<String?> _membership = widget.session.membership(
+  late Stream<TeamMembership> _membership = widget.session.membership(
     widget.account.uid,
   );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<String?>(
+  Widget build(BuildContext context) => StreamBuilder<TeamMembership>(
     stream: _membership,
     builder: (context, snapshot) {
-      final teamId = snapshot.data;
-      if (teamId != null && !snapshot.hasError) {
+      final teamId = snapshot.data?.teamId;
+      if (teamId != null &&
+          !snapshot.hasError &&
+          snapshot.connectionState == ConnectionState.active) {
         return KeyedSubtree(
           key: ValueKey(teamId),
-          child: widget.workspace(widget.account, teamId),
+          child: widget.workspace(
+            widget.account,
+            teamId,
+            snapshot.data!.cached,
+          ),
         );
       }
       return AccountPage(
