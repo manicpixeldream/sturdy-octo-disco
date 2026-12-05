@@ -53,3 +53,6 @@ app.*.map.json
 /firestore_test/node_modules/
 /firestore-debug.log
 /firebase-debug.log
+
+# Local Claude agent guide (not committed)
+CLAUDE.md
