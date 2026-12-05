@@ -15,9 +15,25 @@ void main() {
         !RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(memberUid)) {
       fail('Pass HARMON_OUTPUT and HARMON_MEMBER_UID using --dart-define.');
     }
+    const teammateUid = String.fromEnvironment('HARMON_TEAMMATE_UID');
+    final validUid = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
     final today = DateTime.now();
     final seed = SeedData.harmon(today: today);
-    String remap(String id) => id == seed.currentTeammateId ? memberUid : id;
+    final demoIds = seed.teammates.map((member) => member.id).toSet();
+    if (demoIds.contains(memberUid) ||
+        (teammateUid.isNotEmpty &&
+            (!validUid.hasMatch(teammateUid) ||
+                teammateUid == memberUid ||
+                demoIds.contains(teammateUid)))) {
+      fail(
+        'Use distinct Firebase Auth UIDs for the captain and optional teammate.',
+      );
+    }
+    final accountIds = {
+      seed.currentTeammateId: memberUid,
+      if (teammateUid.isNotEmpty) 'tm_marcus': teammateUid,
+    };
+    String remap(String id) => accountIds[id] ?? id;
     final members = [
       for (final member in seed.teammates)
         member.copyWith(

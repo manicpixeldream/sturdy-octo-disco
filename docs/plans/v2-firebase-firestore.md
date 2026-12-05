@@ -114,7 +114,7 @@ Google under **Authentication → Sign-in method**, set Gavel's public display
 name and support email, and add the web app's domain under **Authorized
 domains**. Add `localhost` if you need to test with Flutter locally.
 
-As of November 21, 2026, the project has Auth enabled and no default Firestore
+As of December 5, 2026, the project has Auth enabled and no default Firestore
 database or Firestore rules release. Before testing an invite on the live app,
 create the default database in the chosen region, seed a team, and deploy the
 reviewed Firestore rules. A successful Google sign-in only verifies the Auth step.
@@ -212,6 +212,66 @@ node tool/import_harmon.mjs YOUR_FIREBASE_PROJECT YOUR_TEAM_ID /tmp/gavel-harmon
 Only records already cached are available during an interruption. Web uses an
 in-memory team cache. Native uses Firestore disk persistence. A new app session
 still needs a server-confirmed membership before it opens a shared workspace.
+
+## Live database acceptance checklist
+
+Provisioning is deferred. Run this checklist after the project owner chooses
+the permanent database region. Storage uploads and notifications are separate
+v2 slices.
+
+### Prepare the test environment
+
+- [ ] Create the default Firestore database in the agreed region. In the
+  Firebase console confirm the project is `gavel-21e6a` and the database is
+  `(default)`.
+- [ ] Run Flutter analysis, the Flutter test suite, and the Firestore emulator
+  rules suite. Deploy `firestore.rules` to that project and confirm the rules
+  release in the console.
+- [ ] Create two verified test accounts. Seed a fresh test team with both UIDs
+  using the export below. Confirm the captain's roster entry has
+  `teamRole: captain`, the teammate has no elevated role, and both UIDs are
+  present in the seeded schedule and task records.
+- [ ] Create a short-lived invite for the test team. Use separate browser
+  profiles for the captain, teammate, and an outsider or second-team account.
+
+```sh
+flutter test tool/export_harmon.dart \
+  --dart-define=HARMON_OUTPUT=/tmp/gavel-harmon.json \
+  --dart-define=HARMON_MEMBER_UID=CAPTAIN_AUTH_UID \
+  --dart-define=HARMON_TEAMMATE_UID=TEAMMATE_AUTH_UID
+node tool/import_harmon.mjs gavel-21e6a TEST_TEAM_ID /tmp/gavel-harmon.json
+```
+
+### Verify permissions and behavior
+
+- [ ] Sign in with email and with Google on the web. An unverified email
+  cannot join. Wrong, expired, and disabled invites fail. A valid invite
+  creates exactly one membership with the correct team ID.
+- [ ] Reload and sign out/in. Membership restores after sign-in, and the
+  second account cannot see the first account's private drafts.
+- [ ] Compare Case, Research, Team, Profile, Schedule, and Chat with the
+  seeded data. Edit an exhibit and a case brief in Firestore and see the
+  change appear without reloading.
+- [ ] Complete and reopen an assigned task. Check Firestore's `isDone` and
+  the readiness percentage in both profiles. Verify a teammate cannot change
+  someone else's task.
+- [ ] Send a text message and a message with task and exhibit links. Verify
+  receipt and working links in the second profile, a server timestamp in
+  Firestore, and one message when retrying a failed send.
+- [ ] Assign a trial role as captain. Confirm the role and all its unfinished
+  responsibility tasks appear together. A regular member cannot assign the
+  role, and simultaneous attempts cannot assign it twice.
+- [ ] Create a practice follow-up for another participant. Verify the due
+  date, agenda link, and recipient's checklist. A non-participant cannot
+  create or receive the follow-up.
+- [ ] Verify that an outsider or member of a separate team cannot access
+  this team's records. Run the emulator denial tests for direct unauthorized
+  writes, forged chat authors, and partial role assignments.
+- [ ] Run the offline smoke steps above. Revoke the test member's access by
+  disabling the invite and removing the membership. Confirm the open
+  workspace closes when the server update arrives.
+- [ ] Record results by platform and account. Disable the invite and remove
+  temporary test access after verification.
 
 ## Done checklist (per slice)
 
