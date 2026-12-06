@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gavel/features/account/account_gate.dart';
 import 'package:gavel/features/account/account_session.dart';
+import 'package:gavel/features/captain/mock_captain_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Session implements AccountSession {
@@ -20,7 +21,7 @@ class _Session implements AccountSession {
   );
 
   @override
-  Future<void> joinTeam(String uid, String code) async {
+  Future<void> joinTeam(String uid, String code, {String? displayName}) async {
     joins.add((uid, code));
     if (code == 'invalid') throw const InviteUnavailable();
     teams[uid]!.add((teamId: 'trial-team', cached: false));
@@ -157,5 +158,58 @@ void main() {
     expect(session.googleAttempts, 2);
     expect(find.text('Join your team'), findsOneWidget);
     expect(find.text('Workspace'), findsNothing);
+  });
+  testWidgets('invite link prefills the join form and waits for approval', (
+    tester,
+  ) async {
+    final session = _Session();
+    final repository = MockCaptainRepository();
+    final approval = StreamController<bool>.broadcast();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await session.auth.close();
+      await session.teams['student']!.close();
+      await approval.close();
+      await repository.dispose();
+    });
+    const code = 'myTestInvite000000000000000';
+    await tester.pumpWidget(
+      AccountGate(
+        session: session,
+        captainRepository: (_) => repository,
+        inviteBase: Uri.parse('https://example.test/'),
+        inviteCode: code,
+        approval: (_, _) => approval.stream,
+        workspace: (_, _, _) =>
+            const MaterialApp(home: Text('Approved workspace')),
+      ),
+    );
+    session.auth.add((
+      uid: 'student',
+      email: 'student@example.test',
+      verified: true,
+    ));
+    await tester.pump();
+    await tester.pump();
+    session.teams['student']!.add((teamId: null, cached: false));
+    await tester.pumpAndSettle();
+    final inviteField = tester.widget<TextFormField>(
+      find.byKey(const ValueKey('join_invite_code')),
+    );
+    expect(inviteField.controller!.text, code);
+    await tester.enterText(
+      find.byKey(const ValueKey('join_display_name')),
+      'Student',
+    );
+    await tester.tap(find.text('Join team'));
+    await tester.pump();
+    await tester.pump();
+    approval.add(false);
+    await tester.pumpAndSettle();
+    expect(find.text('Waiting for captain approval'), findsOneWidget);
+    expect(find.text('Approved workspace'), findsNothing);
+    approval.add(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Approved workspace'), findsOneWidget);
   });
 }

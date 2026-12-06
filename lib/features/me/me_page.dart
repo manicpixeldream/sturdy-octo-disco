@@ -18,10 +18,16 @@ import 'widgets/my_task_tile.dart';
 import 'widgets/quick_access_grid.dart';
 
 class MePage extends StatelessWidget {
-  const MePage({super.key, this.onSignOut, this.accountEmail});
+  const MePage({
+    super.key,
+    this.onSignOut,
+    this.accountEmail,
+    this.onCaptainDashboard,
+  });
 
   final Future<void> Function()? onSignOut;
   final String? accountEmail;
+  final VoidCallback? onCaptainDashboard;
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionController>();
@@ -37,6 +43,12 @@ class MePage extends StatelessWidget {
       title: 'Profile',
       child: WorkspaceScrollView(
         children: [
+          if (onCaptainDashboard case final dashboard?)
+            OutlinedButton(
+              key: const ValueKey('profile_captain_dashboard'),
+              onPressed: dashboard,
+              child: const Text('Captain dashboard'),
+            ),
           if (onSignOut case final signOut?) ...[
             Text(accountEmail ?? ''),
             Align(

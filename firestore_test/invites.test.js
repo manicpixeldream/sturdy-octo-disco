@@ -14,6 +14,9 @@ import {
   setDoc,
   runTransaction,
   serverTimestamp,
+  writeBatch,
+  query,
+  where,
   Timestamp,
   updateDoc,
 } from 'firebase/firestore';
@@ -33,6 +36,7 @@ before(async () => {
     const future = Timestamp.fromMillis(Date.now() + 3_600_000);
     const past = Timestamp.fromMillis(Date.now() - 3_600_000);
     await setDoc(doc(db, 'teams', teamId), { name: 'Trial team' });
+    await setDoc(doc(db, 'teams', teamId, 'members', 'member'), { name: 'Member' });
     for (const [code, data] of [
       [active, { teamId, active: true, expiresAt: future }],
       [expired, { teamId, active: true, expiresAt: past }],
@@ -92,6 +96,7 @@ test('workspace reads are limited to members of that team', async () => {
       await setDoc(doc(db, 'teams', team, 'cases', 'case_harmon', 'exhibits', 'ex_1'), { title: 'Exhibit' });
     }
     await setDoc(doc(db, 'memberships', 'reader'), { teamId });
+    await setDoc(doc(db, 'teams', teamId, 'members', 'reader'), { name: 'Reader' });
   });
   const reader = env.authenticatedContext('reader', { email_verified: true }).firestore();
   const outsider = env.authenticatedContext('outsider', { email_verified: true }).firestore();
@@ -117,6 +122,9 @@ test('only an assignee can change completion and teammates see the update', asyn
     const db = context.firestore();
     await setDoc(doc(db, 'memberships', assigneeId), { teamId });
     await setDoc(doc(db, 'memberships', 'task-teammate'), { teamId });
+    for (const uid of [assigneeId, 'task-teammate']) {
+      await setDoc(doc(db, 'teams', teamId, 'members', uid), { name: uid });
+    }
     for (const team of [teamId, otherTeam]) {
       await setDoc(path(db, team), { assigneeId, isDone: false, title: 'Review' });
     }
@@ -158,6 +166,7 @@ test('chat authors can append to their own active channel without impersonating 
       await setDoc(doc(db, 'memberships', uid), { teamId: team });
     }
     await setDoc(doc(db, 'teams', team, 'members', senderId), { name: 'Sender' });
+    await setDoc(doc(db, 'teams', team, 'members', 'chat-reader'), { name: 'Reader' });
     await setDoc(doc(db, 'teams', team, 'tasks', 'review'), { title: 'Review' });
     await setDoc(doc(db, 'teams', team, 'cases', activeCase, 'exhibits', 'ex_1'), { title: 'Exhibit' });
   });
@@ -334,4 +343,76 @@ test('practice follow-ups must link to a session shared by both rostered teammat
   assert.equal((await assertSucceeds(getDoc(task(participantDb)))).data().title, data.title);
   await assertSucceeds(updateDoc(task(participantDb), {isDone: true}));
   await assertFails(updateDoc(task(authorDb), {isDone: false}));
+});
+
+test('captain onboarding creates a team atomically and gates access until roster approval', async () => {
+  const captainUid = 'new-captain';
+  const teamId = 'new-captain-team';
+  const applicant = 'applicant';
+  const declined = 'declined-applicant';
+  const code = 'new-invite-12345678901234567890';
+  const verified = (uid) => env.authenticatedContext(uid, {email_verified: true}).firestore();
+  const captain = verified(captainUid);
+  const student = verified(applicant);
+  const rejected = verified(declined);
+  const unverified = env.authenticatedContext('unverified-captain', {email_verified: false}).firestore();
+  const team = (db) => doc(db, 'teams', teamId);
+  const member = (db, uid) => doc(db, 'teams', teamId, 'members', uid);
+  const invite = (db) => doc(db, 'teamInvites', code);
+  const membership = (db, uid) => doc(db, 'memberships', uid);
+
+  const create = (db, uid, rosterRole = 'captain') => {
+    const batch = writeBatch(db);
+    batch.set(team(db), {name: 'Trial team', captainUid: uid, activeCaseId: 'first_case'});
+    batch.set(member(db, uid), {id: uid, name: 'Captain', teamRole: rosterRole});
+    batch.set(doc(db, 'teams', teamId, 'cases', 'first_case'),
+      {title: 'Harmon', summary: '', trialDate: '2026-12-30'});
+    return batch.commit();
+  };
+  await assertFails(create(unverified, 'unverified-captain'));
+  await assertFails(create(student, captainUid));
+  await assertFails(create(captain, captainUid, 'coach'));
+  await assertFails(setDoc(team(captain), {name: 'Missing roster', captainUid, activeCaseId: 'first_case'}));
+  await assertSucceeds(create(captain, captainUid));
+  assert.equal((await assertSucceeds(getDocs(query(collection(captain, 'teams'),
+      where('captainUid', '==', captainUid))))).size, 1);
+  await assertFails(getDocs(query(collection(student, 'teams'), where('captainUid', '==', captainUid))));
+  await assertFails(updateDoc(team(student), {captainUid: applicant}));
+  await assertFails(deleteDoc(member(captain, captainUid)));
+
+  const settings = {teamId, active: true, expiresAt: Timestamp.fromMillis(Date.now() + 3600000)};
+  await assertFails(setDoc(invite(student), settings));
+  await assertFails(setDoc(invite(captain), {...settings, expiresAt: Timestamp.fromMillis(Date.now() - 10000)}));
+  await assertSucceeds(setDoc(invite(captain), settings));
+  await assertFails(updateDoc(invite(student), {active: false}));
+  await assertFails(updateDoc(invite(captain), {teamId: 'other-team'}));
+  await assertSucceeds(getDocs(query(collection(captain, 'teamInvites'), where('teamId', '==', teamId))));
+  await assertFails(getDocs(query(collection(student, 'teamInvites'), where('teamId', '==', teamId))));
+
+  for (const [db, uid] of [[student, applicant], [rejected, declined]]) {
+    await assertSucceeds(setDoc(membership(db, uid), {teamId, inviteCode: code, displayName: uid}));
+    assert.equal((await assertSucceeds(getDoc(member(db, uid)))).exists(), false);
+    await assertFails(getDoc(team(db)));
+    await assertFails(getDocs(collection(db, 'teams', teamId, 'chat')));
+    await assertFails(getDocs(collection(db, 'teams', teamId, 'tasks')));
+  }
+  const pending = query(collection(captain, 'memberships'), where('teamId', '==', teamId));
+  assert.equal((await assertSucceeds(getDocs(pending))).size, 2);
+  await assertFails(getDocs(query(collection(student, 'memberships'), where('teamId', '==', teamId))));
+  await assertFails(setDoc(member(student, applicant), {id: applicant, name: 'Applicant'}));
+  await assertFails(setDoc(member(captain, applicant), {id: applicant, name: 'Applicant', teamRole: 'captain'}));
+  await assertFails(setDoc(member(captain, 'stranger'), {id: 'stranger', name: 'Stranger'}));
+  await assertFails(deleteDoc(membership(student, declined)));
+  await assertSucceeds(deleteDoc(membership(captain, declined)));
+  await assertSucceeds(setDoc(member(captain, applicant), {id: applicant, name: 'Applicant'}));
+  await assertSucceeds(getDoc(team(student)));
+  await assertSucceeds(getDocs(collection(student, 'teams', teamId, 'tasks')));
+  await assertFails(deleteDoc(membership(captain, applicant)));
+  await assertFails(deleteDoc(member(student, applicant)));
+  await assertSucceeds(deleteDoc(member(captain, applicant)));
+  await assertFails(getDoc(team(student)));
+
+  await assertSucceeds(updateDoc(invite(captain), {active: false}));
+  await assertFails(getDoc(invite(student)));
+  await assertFails(setDoc(membership(rejected, declined), {teamId, inviteCode: code}));
 });

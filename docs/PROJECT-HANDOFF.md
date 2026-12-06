@@ -77,8 +77,8 @@ timing. Historical reset and SDK notes are preserved as milestone records.
 | Native screens promised browser persistence. | Native screens describe session-only private work. The browser keeps its existing persistence. |
 | Release status, historical reviews, and device test commands gave conflicting instructions. | Separate verified alpha from the pending tag, distinguish demo from shared behavior, and document that native integration tests still need a Dart runner. CI builds both web entry points. |
 
-Live setup is deferred. Auth is configured, but the Firebase project has no
-default Firestore database or published rules. Offline reads are implemented for an already verified workspace. Manual offline checks and physical device validation are still planned.
+The default Firestore database exists in `nam5` and the project has Auth and
+Firestore rules configured. Live team acceptance testing remains open. Offline reads are implemented for an already verified workspace. Manual offline checks and physical device validation are still planned.
 
 ## Next steps
 

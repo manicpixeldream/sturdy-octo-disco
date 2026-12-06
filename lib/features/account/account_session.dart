@@ -46,7 +46,7 @@ abstract interface class AccountSession {
   Future<void> sendVerification();
   Future<void> refreshVerification();
   Future<void> resetPassword(String email);
-  Future<void> joinTeam(String uid, String code);
+  Future<void> joinTeam(String uid, String code, {String? displayName});
   Future<void> signOut();
 }
 
@@ -125,7 +125,7 @@ class FirebaseAccountSession implements AccountSession {
       _auth.sendPasswordResetEmail(email: email);
 
   @override
-  Future<void> joinTeam(String uid, String code) async {
+  Future<void> joinTeam(String uid, String code, {String? displayName}) async {
     if (!RegExp(r'^[A-Za-z0-9_-]{24,64}$').hasMatch(code)) {
       throw const InviteUnavailable();
     }
@@ -136,7 +136,11 @@ class FirebaseAccountSession implements AccountSession {
           .get(const GetOptions(source: Source.server));
       final teamId = invite.data()?['teamId'] as String?;
       if (teamId == null) throw const InviteUnavailable();
-      await _membership(uid).set({'teamId': teamId, 'inviteCode': code});
+      await _membership(uid).set({
+        'teamId': teamId,
+        'inviteCode': code,
+        'displayName': ?displayName,
+      });
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') throw const InviteUnavailable();
       rethrow;

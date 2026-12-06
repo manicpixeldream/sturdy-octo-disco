@@ -114,10 +114,9 @@ Google under **Authentication → Sign-in method**, set Gavel's public display
 name and support email, and add the web app's domain under **Authorized
 domains**. Add `localhost` if you need to test with Flutter locally.
 
-As of December 5, 2026, the project has Auth enabled and no default Firestore
-database or Firestore rules release. Before testing an invite on the live app,
-create the default database in the chosen region, seed a team, and deploy the
-reviewed Firestore rules. A successful Google sign-in only verifies the Auth step.
+The default Firestore database was created in `nam5` on December 5, 2026.
+The live acceptance checklist still requires test accounts and a seeded or
+captain-created team. A successful Google sign-in only verifies the Auth step.
 
 Set up Firestore and review
 `firestore.rules` against the project's existing rules before deploying it. Using
@@ -215,15 +214,12 @@ still needs a server-confirmed membership before it opens a shared workspace.
 
 ## Live database acceptance checklist
 
-Provisioning is deferred. Run this checklist after the project owner chooses
-the permanent database region. Storage uploads and notifications are separate
-v2 slices.
+Run this checklist against a dedicated test team. Storage uploads and
+notifications are separate v2 slices.
 
 ### Prepare the test environment
 
-- [ ] Create the default Firestore database in the agreed region. In the
-  Firebase console confirm the project is `gavel-21e6a` and the database is
-  `(default)`.
+- [x] Confirm the default Firestore database exists in `gavel-21e6a` in `nam5`.
 - [ ] Run Flutter analysis, the Flutter test suite, and the Firestore emulator
   rules suite. Deploy `firestore.rules` to that project and confirm the rules
   release in the console.
@@ -272,6 +268,24 @@ node tool/import_harmon.mjs gavel-21e6a TEST_TEAM_ID /tmp/gavel-harmon.json
   workspace closes when the server update arrives.
 - [ ] Record results by platform and account. Disable the invite and remove
   temporary test access after verification.
+
+## Captain onboarding smoke
+
+- Sign in with a new verified account, choose **Team captain**, create a team
+  with a case and trial date, and open it. Check the captain's roster entry
+  and open **Captain dashboard** again from Profile.
+- Create an invite, copy its link, and open it in another browser profile.
+  After signing in, check that the code is prefilled. Submit a member name
+  and verify that the workspace stays closed while approval is pending.
+- Refresh the team's invites and requests on the dashboard, accept the
+  applicant, and check that the member's workspace opens. Decline another
+  applicant and verify that their request disappears. Deactivate the invite
+  and verify that it cannot be redeemed again.
+- On a device with a messaging app, use **Text** to open the SMS composer
+  and check that the link is in the draft. Open it on a second device using
+  your deployed app URL. If building the app on localhost, specify a deployed
+  URL with `--dart-define=GAVEL_INVITE_URL=https://YOUR_APP_HOST/` before
+  sharing across devices. The app does not send the message.
 
 ## Done checklist (per slice)
 

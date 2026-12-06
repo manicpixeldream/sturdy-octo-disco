@@ -28,6 +28,7 @@ GoRouter createAppRouter({
   Onboarding? onboarding,
   Future<void> Function()? onSignOut,
   String? accountEmail,
+  VoidCallback? onCaptainDashboard,
   bool persistsLocalWork = true,
 }) {
   return GoRouter(
@@ -136,8 +137,11 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: Routes.me,
-                builder: (context, state) =>
-                    MePage(onSignOut: onSignOut, accountEmail: accountEmail),
+                builder: (context, state) => MePage(
+                  onSignOut: onSignOut,
+                  accountEmail: accountEmail,
+                  onCaptainDashboard: onCaptainDashboard,
+                ),
                 routes: [
                   GoRoute(
                     path: 'schedule',

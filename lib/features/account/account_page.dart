@@ -11,12 +11,18 @@ class AccountPage extends StatefulWidget {
     this.account,
     this.loading = false,
     this.onRetry,
+    this.inviteCode,
+    this.onChooseRole,
+    this.collectDisplayName = false,
+    this.waitingApproval = false,
   });
 
   final AccountSession session;
   final Account? account;
   final bool loading;
-  final VoidCallback? onRetry;
+  final VoidCallback? onRetry, onChooseRole;
+  final String? inviteCode;
+  final bool collectDisplayName, waitingApproval;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -28,7 +34,8 @@ class _AccountPageState extends State<AccountPage> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _invite = TextEditingController();
+  late final _invite = TextEditingController(text: widget.inviteCode);
+  final _displayName = TextEditingController();
   _AuthMode _mode = _AuthMode.signIn;
   bool _busy = false;
   String? _message;
@@ -38,6 +45,7 @@ class _AccountPageState extends State<AccountPage> {
     _email.dispose();
     _password.dispose();
     _invite.dispose();
+    _displayName.dispose();
     super.dispose();
   }
 
@@ -120,6 +128,8 @@ class _AccountPageState extends State<AccountPage> {
             _AuthMode.register => 'Create your account',
             _AuthMode.reset => 'Reset your password',
           }
+        : widget.waitingApproval
+        ? 'Waiting for captain approval'
         : account.verified
         ? 'Join your team'
         : 'Verify your email';
@@ -248,11 +258,30 @@ class _AccountPageState extends State<AccountPage> {
                           ),
                       ] else if (!widget.loading && account != null) ...[
                         Text(account.email),
-                        if (account.verified) ...[
+                        if (widget.waitingApproval)
+                          const Text(
+                            'Your captain needs to approve your request before you can open the workspace.',
+                          )
+                        else if (account.verified) ...[
+                          if (widget.collectDisplayName)
+                            TextFormField(
+                              key: const ValueKey('join_display_name'),
+                              controller: _displayName,
+                              enabled: !_busy,
+                              maxLength: 100,
+                              decoration: const InputDecoration(
+                                labelText: 'Your name',
+                              ),
+                              validator: (value) =>
+                                  value?.trim().isNotEmpty == true
+                                  ? null
+                                  : 'Enter your name.',
+                            ),
                           const Text(
                             'Enter the invite code shared by your team.',
                           ),
                           TextFormField(
+                            key: const ValueKey('join_invite_code'),
                             controller: _invite,
                             enabled: !_busy,
                             autocorrect: false,
@@ -276,12 +305,20 @@ class _AccountPageState extends State<AccountPage> {
                                         () => widget.session.joinTeam(
                                           account.uid,
                                           _invite.text.trim(),
+                                          displayName: widget.collectDisplayName
+                                              ? _displayName.text.trim()
+                                              : null,
                                         ),
                                       );
                                     }
                                   },
                             child: const Text('Join team'),
                           ),
+                          if (widget.onChooseRole case final choose?)
+                            TextButton(
+                              onPressed: _busy ? null : choose,
+                              child: const Text('Back to role choice'),
+                            ),
                         ] else ...[
                           const Text(
                             'Send a verification link, open it from your email, then return here.',
