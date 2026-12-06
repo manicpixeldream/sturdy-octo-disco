@@ -1,0 +1,5 @@
+# Flutter regenerates these with LF on every run; keep them LF so Windows
+# checkouts (core.autocrlf=true) do not show them as modified.
+**/GeneratedPluginRegistrant.* text eol=lf
+**/generated_plugin_registrant.* text eol=lf
+**/generated_plugins.cmake text eol=lf
