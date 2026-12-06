@@ -8,12 +8,14 @@ void main() {
     'captain creates a team, manages invites, and accepts a pending member',
     (tester) async {
       final repository = MockCaptainRepository();
+      String? openedTeam;
       addTearDown(repository.dispose);
       await tester.pumpWidget(
         CaptainPage(
           repository: repository,
-          openTeam: (_) {},
+          openTeam: (id) => openedTeam = id,
           onBack: () {},
+          joinAsMember: () {},
           signOut: () async {},
           inviteBase: Uri.parse('https://example.test/'),
         ),
@@ -34,6 +36,7 @@ void main() {
       }
 
       await click('captain_create_team');
+      expect(openedTeam, 'team_1');
       expect(find.text('Mock Trial Team'), findsOneWidget);
       await click('captain_invite_team_1');
       final code = repository.invites['team_1']!.single.code;

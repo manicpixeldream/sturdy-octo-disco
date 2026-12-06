@@ -47,7 +47,7 @@ class MePage extends StatelessWidget {
             OutlinedButton(
               key: const ValueKey('profile_captain_dashboard'),
               onPressed: dashboard,
-              child: const Text('Captain dashboard'),
+              child: const Text('Choose team role'),
             ),
           if (onSignOut case final signOut?) ...[
             Text(accountEmail ?? ''),

@@ -49,7 +49,7 @@ service cloud.firestore {
     }
 
     function validName(name, limit) {
-      return name is string && name.size() > 0 && name.size() <= limit;
+      return name is string && name.size() <= limit && name.matches('(?s).*\\S.*');
     }
 
     function validInviteSettings(invite) {
@@ -221,6 +221,8 @@ service cloud.firestore {
         && request.resource.data.captainUid == request.auth.uid
         && validName(request.resource.data.name, 100)
         && request.resource.data.activeCaseId == 'first_case'
+        && !exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid))
+        && !exists(/databases/$(database)/documents/teams/$(teamId)/cases/first_case)
         && getAfter(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)).data.teamRole == 'captain'
         && existsAfter(/databases/$(database)/documents/teams/$(teamId)/cases/first_case);
 

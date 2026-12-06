@@ -12,6 +12,7 @@ class AccountPage extends StatefulWidget {
     this.loading = false,
     this.onRetry,
     this.inviteCode,
+    this.autoRequest,
     this.onChooseRole,
     this.collectDisplayName = false,
     this.waitingApproval = false,
@@ -20,7 +21,7 @@ class AccountPage extends StatefulWidget {
   final AccountSession session;
   final Account? account;
   final bool loading;
-  final VoidCallback? onRetry, onChooseRole;
+  final VoidCallback? onRetry, onChooseRole, autoRequest;
   final String? inviteCode;
   final bool collectDisplayName, waitingApproval;
 
@@ -39,6 +40,36 @@ class _AccountPageState extends State<AccountPage> {
   _AuthMode _mode = _AuthMode.signIn;
   bool _busy = false;
   String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestFromLink();
+  }
+
+  @override
+  void didUpdateWidget(AccountPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.autoRequest == null) _requestFromLink();
+  }
+
+  void _requestFromLink() {
+    if (widget.autoRequest == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final start = widget.autoRequest;
+      final account = widget.account;
+      final code = widget.inviteCode;
+      if (!mounted ||
+          start == null ||
+          account == null ||
+          code == null ||
+          _busy) {
+        return;
+      }
+      start();
+      _run(() => widget.session.joinTeam(account.uid, code));
+    });
+  }
 
   @override
   void dispose() {
@@ -287,10 +318,11 @@ class _AccountPageState extends State<AccountPage> {
                             autocorrect: false,
                             enableSuggestions: false,
                             decoration: const InputDecoration(
-                              labelText: 'Invite code',
+                              labelText: 'Invite code or link',
                             ),
-                            validator: (value) => (value ?? '').trim().isEmpty
-                                ? 'Enter your invite code.'
+                            validator: (value) =>
+                                parseInviteCode(value ?? '') == null
+                                ? 'Enter a valid invite code or link.'
                                 : null,
                           ),
                           FilledButton(
@@ -304,7 +336,7 @@ class _AccountPageState extends State<AccountPage> {
                                       _run(
                                         () => widget.session.joinTeam(
                                           account.uid,
-                                          _invite.text.trim(),
+                                          parseInviteCode(_invite.text)!,
                                           displayName: widget.collectDisplayName
                                               ? _displayName.text.trim()
                                               : null,

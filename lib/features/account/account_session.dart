@@ -4,6 +4,20 @@ import 'package:flutter/foundation.dart';
 
 typedef Account = ({String uid, String email, bool verified});
 
+String? parseInviteCode(String input) {
+  final raw = input.trim();
+  final allowed = RegExp(r'^[A-Za-z0-9_-]{24,64}$');
+  if (allowed.hasMatch(raw)) return raw;
+  final uri = Uri.tryParse(raw);
+  if (uri == null ||
+      !(uri.isScheme('https') || uri.isScheme('http')) ||
+      uri.host.isEmpty) {
+    return null;
+  }
+  final code = uri.queryParameters['invite'];
+  return code != null && allowed.hasMatch(code) ? code : null;
+}
+
 typedef TeamMembership = ({String? teamId, bool cached});
 
 /// Only a server snapshot can grant or revoke access. During a connection
@@ -136,11 +150,13 @@ class FirebaseAccountSession implements AccountSession {
           .get(const GetOptions(source: Source.server));
       final teamId = invite.data()?['teamId'] as String?;
       if (teamId == null) throw const InviteUnavailable();
-      await _membership(uid).set({
-        'teamId': teamId,
-        'inviteCode': code,
-        'displayName': ?displayName,
-      });
+      final name = (displayName ?? _auth.currentUser?.displayName)?.trim();
+      final rosterName = name != null && name.isNotEmpty && name.length <= 100
+          ? name
+          : null;
+      await _membership(
+        uid,
+      ).set({'teamId': teamId, 'inviteCode': code, 'displayName': ?rosterName});
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') throw const InviteUnavailable();
       rethrow;

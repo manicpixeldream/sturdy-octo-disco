@@ -22,7 +22,8 @@ import 'widgets/role_grid.dart';
 import 'widgets/team_role_filter.dart';
 
 class TeamPage extends StatefulWidget {
-  const TeamPage({super.key});
+  const TeamPage({super.key, this.hasCaptainDashboard = false});
+  final bool hasCaptainDashboard;
   @override
   State<TeamPage> createState() => _TeamPageState();
 }
@@ -51,6 +52,12 @@ class _TeamPageState extends State<TeamPage> {
           const SizedBox(height: Spacing.md),
           const Text('A shared strategy starts with clear responsibilities.'),
           const SizedBox(height: Spacing.md),
+          if (widget.hasCaptainDashboard)
+            OutlinedButton(
+              key: const ValueKey('team_captain_dashboard'),
+              onPressed: () => context.push('/team/captain'),
+              child: const Text('Captain dashboard'),
+            ),
           OutlinedButton.icon(
             key: const ValueKey('team_open_chat'),
             onPressed: () => context.push(Routes.teamChat),

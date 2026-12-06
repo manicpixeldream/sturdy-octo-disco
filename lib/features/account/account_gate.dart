@@ -23,7 +23,8 @@ class AccountGate extends StatefulWidget {
   final Stream<bool> Function(String uid, String teamId)? approval;
   final Uri? inviteBase;
   final String? inviteCode;
-  final Widget Function(Account, String, bool, VoidCallback)? captainWorkspace;
+  final Widget Function(Account, String, bool, VoidCallback, WidgetBuilder?)?
+  captainWorkspace;
   final Widget Function(Account account, String teamId, bool cached) workspace;
 
   @override
@@ -85,7 +86,8 @@ class _MembershipGate extends StatefulWidget {
   final AccountSession session;
   final Account account;
   final Widget Function(Account, String, bool) workspace;
-  final Widget Function(Account, String, bool, VoidCallback)? captainWorkspace;
+  final Widget Function(Account, String, bool, VoidCallback, WidgetBuilder?)?
+  captainWorkspace;
   final CaptainRepository? captainRepository;
   final Stream<bool> Function(String uid, String teamId)? approval;
   final Uri? inviteBase;
@@ -106,18 +108,27 @@ class _MembershipGateState extends State<_MembershipGate> {
   bool _showRoleChoice = false;
   String? _openTeam;
 
-  Widget _dashboard() => CaptainPage(
+  Widget _dashboard({VoidCallback? back}) => CaptainPage(
     repository: _captain!,
     inviteBase: widget.inviteBase!,
-    openTeam: (id) => setState(() {
-      _chooseCaptain = true;
-      _openTeam = id;
-    }),
-    onBack: () => setState(() {
-      _chooseCaptain = null;
-      _showRoleChoice = true;
+    openTeam: (id) {
+      back?.call();
+      setState(() {
+        _chooseCaptain = true;
+        _openTeam = id;
+      });
+    },
+    onBack:
+        back ??
+        () => setState(() {
+          _chooseCaptain = null;
+          _showRoleChoice = true;
+          _membership = widget.session.membership(widget.account.uid);
+          _captainTeams = _captain.teams();
+        }),
+    joinAsMember: () => setState(() {
+      _chooseCaptain = false;
       _membership = widget.session.membership(widget.account.uid);
-      _captainTeams = _captain.teams();
     }),
     signOut: widget.session.signOut,
   );
@@ -129,8 +140,15 @@ class _MembershipGateState extends State<_MembershipGate> {
         loading: loading,
         onRetry: retry,
         inviteCode: widget.inviteCode,
+        autoRequest:
+            !loading &&
+                retry == null &&
+                widget.inviteCode != null &&
+                !_inviteAttempted
+            ? () => _inviteAttempted = true
+            : null,
         collectDisplayName: _captain != null,
-        onChooseRole: _chooseCaptain == false && widget.inviteCode == null
+        onChooseRole: _chooseCaptain == false
             ? () => setState(() {
                 _chooseCaptain = null;
                 _showRoleChoice = true;
@@ -139,19 +157,73 @@ class _MembershipGateState extends State<_MembershipGate> {
             : null,
       );
 
+  bool _showPicker = false;
+  bool _inviteAttempted = false;
+
+  Widget _rolePicker() => MaterialApp(
+    title: 'Gavel',
+    debugShowCheckedModeBanner: false,
+    theme: GavelThemeVariant.light.data,
+    home: Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 16,
+              children: [
+                const Text('Choose your team role'),
+                FilledButton(
+                  key: const ValueKey('choose_team_captain'),
+                  onPressed: () => setState(() {
+                    _showPicker = false;
+                    _openTeam = null;
+                    _chooseCaptain = true;
+                  }),
+                  child: const Text('Instructor / Captain'),
+                ),
+                OutlinedButton(
+                  key: const ValueKey('choose_team_member'),
+                  onPressed: () => setState(() {
+                    if (_showPicker) {
+                      _membership = widget.session.membership(
+                        widget.account.uid,
+                      );
+                    }
+                    _showPicker = false;
+                    _openTeam = null;
+                    _chooseCaptain = false;
+                  }),
+                  child: const Text('Teammate'),
+                ),
+                TextButton(
+                  onPressed: widget.session.signOut,
+                  child: const Text('Sign out'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _captainTeam(String team) => KeyedSubtree(
+    key: ValueKey(team),
+    child: widget.captainWorkspace!(
+      widget.account,
+      team,
+      false,
+      () => setState(() => _showPicker = true),
+      (context) => _dashboard(back: () => Navigator.of(context).pop()),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    if (_openTeam case final team?) {
-      return KeyedSubtree(
-        key: ValueKey(team),
-        child: widget.captainWorkspace!(
-          widget.account,
-          team,
-          false,
-          () => setState(() => _openTeam = null),
-        ),
-      );
-    }
+    if (_showPicker) return _rolePicker();
+    if (_openTeam case final team?) return _captainTeam(team);
     if (_chooseCaptain == true) return _dashboard();
     return StreamBuilder<TeamMembership>(
       stream: _membership,
@@ -169,19 +241,25 @@ class _MembershipGateState extends State<_MembershipGate> {
         final data = snapshot.data!;
         if (data.teamId case final team?) {
           final approval = widget.approval;
+          final openDashboard = widget.captainWorkspace;
+          final workspace = openDashboard == null
+              ? widget.workspace(widget.account, team, data.cached)
+              : openDashboard(
+                  widget.account,
+                  team,
+                  data.cached,
+                  () => setState(() => _showPicker = true),
+                  null,
+                );
           return KeyedSubtree(
             key: ValueKey(team),
             child: approval == null
-                ? widget.workspace(widget.account, team, data.cached)
+                ? workspace
                 : _ApprovalGate(
                     watch: () => approval(widget.account.uid, team),
                     session: widget.session,
                     account: widget.account,
-                    workspace: widget.workspace(
-                      widget.account,
-                      team,
-                      data.cached,
-                    ),
+                    workspace: workspace,
                   ),
           );
         }
@@ -193,49 +271,15 @@ class _MembershipGateState extends State<_MembershipGate> {
         return StreamBuilder<List<CaptainTeam>>(
           stream: _captainTeams,
           builder: (context, owned) {
-            if (!_showRoleChoice && owned.data?.isNotEmpty == true) {
-              return _dashboard();
+            if (!_showRoleChoice &&
+                widget.inviteCode == null &&
+                owned.data?.isNotEmpty == true) {
+              return _captainTeam(owned.data!.first.id);
             }
             if (owned.connectionState == ConnectionState.waiting) {
               return _accountPage(loading: true);
             }
-            return MaterialApp(
-              title: 'Gavel',
-              debugShowCheckedModeBanner: false,
-              theme: GavelThemeVariant.light.data,
-              home: Scaffold(
-                body: SafeArea(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 16,
-                        children: [
-                          const Text('How will you use Gavel?'),
-                          FilledButton(
-                            key: const ValueKey('choose_team_captain'),
-                            onPressed: () =>
-                                setState(() => _chooseCaptain = true),
-                            child: const Text('Team captain'),
-                          ),
-                          OutlinedButton(
-                            key: const ValueKey('choose_team_member'),
-                            onPressed: () =>
-                                setState(() => _chooseCaptain = false),
-                            child: const Text('Team member'),
-                          ),
-                          TextButton(
-                            onPressed: widget.session.signOut,
-                            child: const Text('Sign out'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
+            return _rolePicker();
           },
         );
       },

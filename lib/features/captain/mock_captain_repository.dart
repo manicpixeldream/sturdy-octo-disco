@@ -23,7 +23,7 @@ class MockCaptainRepository implements CaptainRepository {
   );
 
   @override
-  Future<void> createTeam(
+  Future<String> createTeam(
     String name,
     String caseTitle,
     DateTime trialDate,
@@ -32,6 +32,7 @@ class MockCaptainRepository implements CaptainRepository {
     _teams.add((id: id, name: name));
     roster[id] = [(uid: 'captain', name: 'Captain')];
     _updates.add(List.unmodifiable(_teams));
+    return id;
   }
 
   @override

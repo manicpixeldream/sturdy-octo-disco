@@ -272,11 +272,12 @@ node tool/import_harmon.mjs gavel-21e6a TEST_TEAM_ID /tmp/gavel-harmon.json
 ## Captain onboarding smoke
 
 - Sign in with a new verified account, choose **Team captain**, create a team
-  with a case and trial date, and open it. Check the captain's roster entry
-  and open **Captain dashboard** again from Profile.
+  with a case and trial date, and confirm the app opens the team's workspace.
+  Open **Team → Captain dashboard** and check the captain's roster entry.
 - Create an invite, copy its link, and open it in another browser profile.
-  After signing in, check that the code is prefilled. Submit a member name
-  and verify that the workspace stays closed while approval is pending.
+  After signing in and verifying, check that the link automatically submits a
+  request. Separately paste a link or code into **Join your team**. Confirm
+  the workspace stays closed while approval is pending.
 - Refresh the team's invites and requests on the dashboard, accept the
   applicant, and check that the member's workspace opens. Decline another
   applicant and verify that their request disappears. Deactivate the invite

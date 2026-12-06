@@ -47,6 +47,7 @@ class GavelApp extends StatefulWidget {
     this.onboarding,
     this.onSignOut,
     this.onCaptainDashboard,
+    this.teamDashboard,
     this.accountEmail,
     this.sharedMemberId,
     this.showingCachedTeamData = false,
@@ -71,6 +72,7 @@ class GavelApp extends StatefulWidget {
   final Future<void> Function()? onSignOut;
   final String? accountEmail;
   final VoidCallback? onCaptainDashboard;
+  final WidgetBuilder? teamDashboard;
   final String? sharedMemberId;
   final bool showingCachedTeamData;
   final bool persistsLocalWork;
@@ -98,6 +100,7 @@ class _GavelAppState extends State<GavelApp> {
     onboarding: widget.onboarding,
     onSignOut: widget.onSignOut,
     onCaptainDashboard: widget.onCaptainDashboard,
+    teamDashboard: widget.teamDashboard,
     accountEmail: widget.accountEmail,
     persistsLocalWork: widget.persistsLocalWork,
   );

@@ -29,6 +29,7 @@ GoRouter createAppRouter({
   Future<void> Function()? onSignOut,
   String? accountEmail,
   VoidCallback? onCaptainDashboard,
+  WidgetBuilder? teamDashboard,
   bool persistsLocalWork = true,
 }) {
   return GoRouter(
@@ -113,8 +114,14 @@ GoRouter createAppRouter({
             routes: [
               GoRoute(
                 path: Routes.team,
-                builder: (context, state) => const TeamPage(),
+                builder: (context, state) =>
+                    TeamPage(hasCaptainDashboard: teamDashboard != null),
                 routes: [
+                  if (teamDashboard != null)
+                    GoRoute(
+                      path: 'captain',
+                      builder: (context, state) => teamDashboard(context),
+                    ),
                   GoRoute(
                     path: 'chat',
                     builder: (context, state) => const TeamChatPage(),

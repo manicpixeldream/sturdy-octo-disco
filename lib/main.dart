@@ -64,6 +64,7 @@ Widget _sharedWorkspace() {
     String teamId,
     bool cached, [
     VoidCallback? dashboard,
+    WidgetBuilder? teamDashboard,
   ]) {
     final cloud = FirestoreWorkspace(db, teamId);
     final storage = openWorkspaceStorage(namespace: '${account.uid}.$teamId');
@@ -72,6 +73,7 @@ Widget _sharedWorkspace() {
       persistsLocalWork: storage != null,
       onSignOut: session.signOut,
       onCaptainDashboard: dashboard,
+      teamDashboard: teamDashboard,
       accountEmail: account.email,
       sharedMemberId: account.uid,
       showingCachedTeamData: cached,

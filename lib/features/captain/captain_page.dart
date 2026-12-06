@@ -12,13 +12,16 @@ class CaptainPage extends StatefulWidget {
     required this.repository,
     required this.openTeam,
     required this.onBack,
+    required this.joinAsMember,
+    this.openNewTeam = true,
     required this.signOut,
     required this.inviteBase,
   });
 
   final CaptainRepository repository;
   final ValueChanged<String> openTeam;
-  final VoidCallback onBack;
+  final VoidCallback onBack, joinAsMember;
+  final bool openNewTeam;
   final Future<void> Function() signOut;
   final Uri inviteBase;
 
@@ -75,16 +78,18 @@ class _CaptainPageState extends State<CaptainPage> {
 
   Future<void> _create() async {
     if (!_form.currentState!.validate()) return;
-    final saved = await _controller.run(
-      () => widget.repository.createTeam(
+    String? created;
+    final saved = await _controller.run(() async {
+      created = await widget.repository.createTeam(
         _name.text.trim(),
         _case.text.trim(),
         _date,
-      ),
-    );
+      );
+    });
     if (saved && mounted) {
       _name.clear();
       _case.clear();
+      if (widget.openNewTeam && created != null) widget.openTeam(created!);
     }
   }
 
@@ -118,6 +123,11 @@ class _CaptainPageState extends State<CaptainPage> {
                   spacing: 16,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    OutlinedButton(
+                      key: const ValueKey('captain_join_as_member'),
+                      onPressed: _controller.busy ? null : widget.joinAsMember,
+                      child: const Text('Join a team as a member'),
+                    ),
                     if (_controller.busy) const LinearProgressIndicator(),
                     if (_controller.failed) ...[
                       const Text('Could not complete the request. Try again.'),
@@ -281,6 +291,10 @@ class _CaptainPageState extends State<CaptainPage> {
                 ],
               ),
               for (final invite in available) ...[
+                SelectableText(
+                  invite.code,
+                  key: ValueKey('captain_code_${invite.code}'),
+                ),
                 SelectableText(_link(invite.code)),
                 Text(
                   'Expires ${MaterialLocalizations.of(context).formatMediumDate(invite.expiresAt)}',
@@ -299,6 +313,22 @@ class _CaptainPageState extends State<CaptainPage> {
                       onPressed: () =>
                           _share(context, invite.code, text: false),
                       child: const Text('Copy link'),
+                    ),
+                    TextButton(
+                      key: ValueKey('captain_copy_code_${invite.code}'),
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: invite.code),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Invite code copied.'),
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text('Copy code'),
                     ),
                     TextButton(
                       key: ValueKey('captain_deactivate_${invite.code}'),

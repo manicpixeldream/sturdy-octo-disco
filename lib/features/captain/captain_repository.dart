@@ -9,7 +9,7 @@ typedef CaptainTeamDetails = ({
 abstract interface class CaptainRepository {
   Stream<List<CaptainTeam>> teams();
   Future<CaptainTeamDetails> details(String teamId);
-  Future<void> createTeam(String name, String caseTitle, DateTime trialDate);
+  Future<String> createTeam(String name, String caseTitle, DateTime trialDate);
   Future<void> createInvite(String teamId, DateTime expiresAt);
   Future<void> deactivateInvite(String code);
   Future<void> approve(String teamId, PendingMember member);

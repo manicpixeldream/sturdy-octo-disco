@@ -58,7 +58,7 @@ class FirestoreCaptainRepository implements CaptainRepository {
   }
 
   @override
-  Future<void> createTeam(
+  Future<String> createTeam(
     String name,
     String caseTitle,
     DateTime trialDate,
@@ -81,6 +81,7 @@ class FirestoreCaptainRepository implements CaptainRepository {
       'trialDate': DateFormat('yyyy-MM-dd', 'en_US').format(trialDate),
     });
     await batch.commit();
+    return team.id;
   }
 
   @override
