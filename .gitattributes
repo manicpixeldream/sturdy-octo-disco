@@ -1,3 +1,15 @@
+# Normalize line endings: LF in the repo, native endings in working copies.
+* text=auto
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.jar binary
+
 # Flutter regenerates these with LF on every run; keep them LF so Windows
 # checkouts (core.autocrlf=true) do not show them as modified.
 **/GeneratedPluginRegistrant.* text eol=lf
