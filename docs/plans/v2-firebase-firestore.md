@@ -91,7 +91,7 @@ Suggested tags: `v2.1`, `v2.2`, … (or keep working on a `v2` branch until a re
    Only team members read/write their team; only captain/coach assign roles. Test with Firebase Emulator Suite.
 
 7. **In-app notices**
-   Show new role assignments, new chat messages, and upcoming practice using the data the app already loads. Automatic push delivery needs a trusted server to send messages. Push is outside this slice.
+   Show new role assignments, new chat messages, and upcoming practice using the data the app already loads. Automatic push delivery needs a trusted server to send messages. Push is outside this slice. See the [implementation plan](v2-spark-notices.md).
 
 ## Auth + team invite checklist
 
