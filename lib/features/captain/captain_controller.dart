@@ -5,11 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'captain_repository.dart';
 
 class CaptainController extends ChangeNotifier {
-  CaptainController(this.repository) {
+  CaptainController(this.repository, {this.currentTeam}) {
     _listen();
   }
 
   final CaptainRepository repository;
+  final CaptainTeam? currentTeam;
   StreamSubscription<List<CaptainTeam>>? _subscription;
   List<CaptainTeam>? teams;
   final details = <String, CaptainTeamDetails>{};
@@ -18,23 +19,25 @@ class CaptainController extends ChangeNotifier {
   bool _disposed = false;
 
   void _listen() {
-    _subscription = repository.teams().listen(
-      (value) {
-        if (_disposed) return;
-        teams = value;
-        notifyListeners();
-        for (final team in value) {
-          if (!details.containsKey(team.id)) {
-            unawaited(_initialDetails(team.id));
-          }
-        }
-      },
-      onError: (Object error) {
-        if (_disposed) return;
-        failed = true;
-        notifyListeners();
-      },
-    );
+    final team = currentTeam;
+    _subscription = (team == null ? repository.teams() : Stream.value([team]))
+        .listen(
+          (value) {
+            if (_disposed) return;
+            teams = value;
+            notifyListeners();
+            for (final team in value) {
+              if (!details.containsKey(team.id)) {
+                unawaited(_initialDetails(team.id));
+              }
+            }
+          },
+          onError: (Object error) {
+            if (_disposed) return;
+            failed = true;
+            notifyListeners();
+          },
+        );
   }
 
   Future<void> _initialDetails(String id) async {

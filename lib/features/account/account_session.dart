@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -18,7 +20,9 @@ String? parseInviteCode(String input) {
   return code != null && allowed.hasMatch(code) ? code : null;
 }
 
-typedef TeamMembership = ({String? teamId, bool cached});
+typedef TeamMembership = ({List<String> teamIds, bool cached});
+
+String teamMembershipId(String uid, String teamId) => '$uid~$teamId';
 
 /// Only a server snapshot can grant or revoke access. During a connection
 /// interruption, keep the team confirmed by this subscription until it recovers.
@@ -33,12 +37,14 @@ Stream<TeamMembership> confirmedMembership(
           confirmed = event;
           return event;
         }
-        final teamId = confirmed?.teamId;
-        return teamId == null ? null : (teamId: teamId, cached: true);
+        final teams = confirmed?.teamIds;
+        return teams == null ? null : (teamIds: teams, cached: true);
       })
       .where((event) => event != null)
       .cast<TeamMembership>()
-      .distinct()
+      .distinct(
+        (a, b) => a.cached == b.cached && listEquals(a.teamIds, b.teamIds),
+      )
       .timeout(
         initialTimeout,
         onTimeout: (sink) {
@@ -60,7 +66,7 @@ abstract interface class AccountSession {
   Future<void> sendVerification();
   Future<void> refreshVerification();
   Future<void> resetPassword(String email);
-  Future<void> joinTeam(String uid, String code, {String? displayName});
+  Future<String> joinTeam(String uid, String code, {String? displayName});
   Future<void> signOut();
 }
 
@@ -88,17 +94,46 @@ class FirebaseAccountSession implements AccountSession {
   DocumentReference<Map<String, dynamic>> _membership(String uid) =>
       _firestore.collection('memberships').doc(uid);
 
+  Query<Map<String, dynamic>> _teamMemberships(String uid) =>
+      _firestore.collection('teamMemberships').where('uid', isEqualTo: uid);
+
   @override
   Stream<TeamMembership> membership(String uid) => confirmedMembership(
-    _membership(uid)
-        .snapshots(includeMetadataChanges: true)
-        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
-        .map(
-          (snapshot) => (
-            teamId: snapshot.data()?['teamId'] as String?,
-            cached: snapshot.metadata.isFromCache,
-          ),
-        ),
+    Stream.multi((output) {
+      DocumentSnapshot<Map<String, dynamic>>? legacy;
+      QuerySnapshot<Map<String, dynamic>>? current;
+
+      void publish() {
+        final old = legacy;
+        final records = current;
+        if (old == null || records == null) return;
+        final ids = {
+          if (old.data()?['teamId'] case final String id) id,
+          for (final record in records.docs) record.data()['teamId'] as String,
+        };
+        output.add((
+          teamIds: List.unmodifiable(ids.toList()..sort()),
+          cached: old.metadata.isFromCache || records.metadata.isFromCache,
+        ));
+      }
+
+      final oldSubscription = _membership(uid)
+          .snapshots(includeMetadataChanges: true)
+          .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+          .listen((snapshot) {
+            legacy = snapshot;
+            publish();
+          }, onError: output.addError);
+      final newSubscription = _teamMemberships(uid)
+          .snapshots(includeMetadataChanges: true)
+          .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+          .listen((snapshot) {
+            current = snapshot;
+            publish();
+          }, onError: output.addError);
+      output.onCancel = () =>
+          Future.wait([oldSubscription.cancel(), newSubscription.cancel()]);
+    }),
   );
 
   @override
@@ -139,7 +174,11 @@ class FirebaseAccountSession implements AccountSession {
       _auth.sendPasswordResetEmail(email: email);
 
   @override
-  Future<void> joinTeam(String uid, String code, {String? displayName}) async {
+  Future<String> joinTeam(
+    String uid,
+    String code, {
+    String? displayName,
+  }) async {
     if (!RegExp(r'^[A-Za-z0-9_-]{24,64}$').hasMatch(code)) {
       throw const InviteUnavailable();
     }
@@ -154,9 +193,23 @@ class FirebaseAccountSession implements AccountSession {
       final rosterName = name != null && name.isNotEmpty && name.length <= 100
           ? name
           : null;
-      await _membership(
-        uid,
-      ).set({'teamId': teamId, 'inviteCode': code, 'displayName': ?rosterName});
+      const server = GetOptions(source: Source.server);
+      final (legacy, existing) = await (
+        _membership(uid).get(server),
+        _teamMemberships(uid).where('teamId', isEqualTo: teamId).get(server),
+      ).wait;
+      if (legacy.data()?['teamId'] != teamId && existing.docs.isEmpty) {
+        await _firestore
+            .collection('teamMemberships')
+            .doc(teamMembershipId(uid, teamId))
+            .set({
+              'uid': uid,
+              'teamId': teamId,
+              'inviteCode': code,
+              'displayName': ?rosterName,
+            });
+      }
+      return teamId;
     } on FirebaseException catch (error) {
       if (error.code == 'permission-denied') throw const InviteUnavailable();
       rethrow;

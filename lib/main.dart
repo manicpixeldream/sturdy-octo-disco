@@ -119,6 +119,10 @@ Widget _sharedWorkspace() {
         invite != null && RegExp(r'^[A-Za-z0-9_-]{24,64}$').hasMatch(invite)
         ? invite
         : null,
+    teamName: (teamId) async {
+      final team = await db.collection('teams').doc(teamId).get();
+      return team.data()?['name'] as String?;
+    },
     approval: (uid, teamId) => db
         .collection('teams')
         .doc(teamId)
@@ -128,7 +132,12 @@ Widget _sharedWorkspace() {
         .where(
           (doc) => !doc.metadata.isFromCache && !doc.metadata.hasPendingWrites,
         )
-        .map((doc) => doc.exists)
+        .map(
+          (doc) => (
+            approved: doc.exists,
+            captain: doc.data()?['teamRole'] == 'captain',
+          ),
+        )
         .distinct(),
   );
 }

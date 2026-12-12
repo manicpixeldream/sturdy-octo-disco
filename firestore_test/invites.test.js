@@ -480,3 +480,71 @@ test('only captains and coaches can add exhibits and edit active case links', as
   await assertSucceeds(updateDoc(caseRef(coach), { packetUrl: 'https://example.com/new' }));
   await assertSucceeds(updateDoc(caseRef(coach), { packetUrl: deleteField() }));
 });
+
+test('one account can request and access multiple teams independently; roster captains can manage their current team', async () => {
+  const first = 'multi-first';
+  const second = 'multi-second';
+  const applicant = 'multi-applicant';
+  const roleCaptain = 'multi-role-captain';
+  const owner = 'multi-owner';
+  const code = team => 'multi-invite-000000000000-' + team;
+  const verified = uid => env.authenticatedContext(uid, {email_verified: true}).firestore();
+  const unverified = env.authenticatedContext(applicant, {email_verified: false}).firestore();
+  const team = (db, id) => doc(db, 'teams', id);
+  const roster = (db, id, uid) => doc(db, 'teams', id, 'members', uid);
+  const request = (db, id, uid) => doc(db, 'teamMemberships', uid + '~' + id);
+  const data = (id, uid) => ({teamId: id, uid, inviteCode: code(id)});
+  const invite = (db, id) => doc(db, 'teamInvites', code(id));
+  const settings = id => ({teamId: id, active: true, expiresAt: Timestamp.fromMillis(Date.now() + 3600000)});
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    for (const id of [first, second]) {
+      await setDoc(team(db, id), {name: id, captainUid: owner, activeCaseId: 'first_case'});
+      await setDoc(roster(db, id, owner), {id: owner, name: 'Owner'});
+      await setDoc(invite(db, id), settings(id));
+    }
+    await setDoc(request(db, second, roleCaptain), data(second, roleCaptain));
+    await setDoc(roster(db, second, roleCaptain), {id: roleCaptain, name: 'Roster captain', teamRole: 'captain'});
+  });
+
+  const student = verified(applicant);
+  const owned = verified(owner);
+  const captain = verified(roleCaptain);
+  await assertFails(setDoc(request(unverified, first, applicant), data(first, applicant)));
+  await assertFails(setDoc(request(student, first, roleCaptain), data(first, roleCaptain)));
+  await assertFails(setDoc(request(student, first, applicant), data(second, applicant)));
+  await assertSucceeds(setDoc(request(student, first, applicant), data(first, applicant)));
+  await assertFails(getDoc(team(student, first)));
+  await assertSucceeds(setDoc(roster(owned, first, applicant), {id: applicant, name: 'Student'}));
+  await assertSucceeds(setDoc(request(student, second, applicant), data(second, applicant)));
+  assert.equal((await assertSucceeds(getDocs(query(collection(student, 'teamMemberships'),
+    where('uid', '==', applicant))))).size, 2);
+  await assertFails(getDocs(collection(student, 'teamMemberships')));
+  await assertFails(getDoc(request(student, second, roleCaptain)));
+  await assertFails(updateDoc(request(student, second, applicant), {teamId: first}));
+  await assertSucceeds(getDoc(team(student, first)));
+  await assertFails(getDoc(team(student, second)));
+  await assertFails(setDoc(roster(student, second, applicant), {id: applicant, name: 'Student'}));
+
+  const byTeam = (db, id) => query(collection(db, 'teamMemberships'), where('teamId', '==', id));
+  await assertSucceeds(getDocs(byTeam(captain, second)));
+  await assertFails(getDocs(byTeam(captain, first)));
+  await assertFails(getDocs(byTeam(student, second)));
+  await assertSucceeds(updateDoc(invite(captain, second), {active: false}));
+  await assertFails(updateDoc(invite(captain, first), {active: false}));
+  await assertFails(deleteDoc(roster(captain, second, owner)));
+  await assertSucceeds(deleteDoc(request(captain, second, applicant)));
+  await assertSucceeds(getDoc(team(student, first)));
+  await assertFails(getDoc(team(student, second)));
+
+  await assertSucceeds(updateDoc(invite(captain, second), {active: true}));
+  await assertSucceeds(setDoc(request(student, second, applicant), data(second, applicant)));
+  await assertSucceeds(setDoc(roster(captain, second, applicant), {id: applicant, name: 'Student'}));
+  await assertSucceeds(getDoc(team(student, second)));
+  await assertFails(deleteDoc(request(captain, second, applicant)));
+  await assertSucceeds(deleteDoc(roster(owned, first, applicant)));
+  await assertFails(getDoc(team(student, first)));
+  await assertSucceeds(getDoc(team(student, second)));
+  await assertSucceeds(deleteDoc(roster(owned, second, roleCaptain)));
+  await assertFails(updateDoc(invite(captain, second), {active: false}));
+});

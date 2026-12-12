@@ -14,6 +14,7 @@ class CaptainPage extends StatefulWidget {
     required this.onBack,
     required this.joinAsMember,
     this.openNewTeam = true,
+    this.currentTeam,
     required this.signOut,
     required this.inviteBase,
   });
@@ -22,6 +23,7 @@ class CaptainPage extends StatefulWidget {
   final ValueChanged<String> openTeam;
   final VoidCallback onBack, joinAsMember;
   final bool openNewTeam;
+  final CaptainTeam? currentTeam;
   final Future<void> Function() signOut;
   final Uri inviteBase;
 
@@ -30,7 +32,10 @@ class CaptainPage extends StatefulWidget {
 }
 
 class _CaptainPageState extends State<CaptainPage> {
-  late final _controller = CaptainController(widget.repository);
+  late final _controller = CaptainController(
+    widget.repository,
+    currentTeam: widget.currentTeam,
+  );
   final _name = TextEditingController();
   final _case = TextEditingController();
   final _form = GlobalKey<FormState>();
@@ -200,7 +205,9 @@ class _CaptainPageState extends State<CaptainPage> {
                       ),
                     ),
                     Text(
-                      'Your teams',
+                      widget.currentTeam == null
+                          ? 'Your teams'
+                          : 'Current team',
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     for (final team in _controller.teams ?? <CaptainTeam>[])

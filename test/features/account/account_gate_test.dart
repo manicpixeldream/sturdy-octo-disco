@@ -21,10 +21,19 @@ class _Session implements AccountSession {
   );
 
   @override
-  Future<void> joinTeam(String uid, String code, {String? displayName}) async {
+  Future<String> joinTeam(
+    String uid,
+    String code, {
+    String? displayName,
+  }) async {
     joins.add((uid, code));
     if (code == 'invalidcode0000000000000000') throw const InviteUnavailable();
-    teams[uid]!.add((teamId: 'trial-team', cached: false));
+    final second = code == 'second-invite000000000000000';
+    teams[uid]!.add((
+      teamIds: ['trial-team', if (second) 'second-team'],
+      cached: false,
+    ));
+    return second ? 'second-team' : 'trial-team';
   }
 
   var googleAttempts = 0;
@@ -94,12 +103,12 @@ void main() {
     session.auth.add((uid: account.uid, email: account.email, verified: true));
     await tester.pump();
     await tester.pump();
-    session.teams['first']!.add((teamId: 'stale-team', cached: true));
+    session.teams['first']!.add((teamIds: ['stale-team'], cached: true));
     await tester.pump();
     await tester.pump();
     expect(find.textContaining('first/stale-team'), findsNothing);
     expect(find.text('Join your team'), findsNothing);
-    session.teams['first']!.add((teamId: null, cached: false));
+    session.teams['first']!.add((teamIds: [], cached: false));
     await tester.pumpAndSettle();
     expect(find.text('Join your team'), findsOneWidget);
 
@@ -122,10 +131,10 @@ void main() {
       ('first', 'sample-invite000000000000000'),
     ]);
     expect(find.text('first/trial-team'), findsOneWidget);
-    session.teams['first']!.add((teamId: 'stale-other-team', cached: true));
+    session.teams['first']!.add((teamIds: ['stale-other-team'], cached: true));
     await tester.pumpAndSettle();
     expect(find.text('first/trial-team cached'), findsOneWidget);
-    session.teams['first']!.add((teamId: 'trial-team', cached: false));
+    session.teams['first']!.add((teamIds: ['trial-team'], cached: false));
     await tester.pumpAndSettle();
     expect(find.text('first/trial-team'), findsOneWidget);
 
@@ -136,7 +145,7 @@ void main() {
     ));
     await tester.pump();
     await tester.pump();
-    session.teams['second']!.add((teamId: null, cached: false));
+    session.teams['second']!.add((teamIds: [], cached: false));
     await tester.pumpAndSettle();
     expect(find.textContaining('first/trial-team'), findsNothing);
     expect(find.text('Join your team'), findsOneWidget);
@@ -170,7 +179,7 @@ void main() {
     await tester.tap(find.text('Sign in with Google'));
     await tester.pump();
     await tester.pump();
-    session.teams['google']!.add((teamId: null, cached: false));
+    session.teams['google']!.add((teamIds: [], cached: false));
     await tester.pumpAndSettle();
     expect(session.googleAttempts, 2);
     expect(find.text('Join your team'), findsOneWidget);
@@ -181,7 +190,7 @@ void main() {
     (tester) async {
       final session = _Session();
       final repository = MockCaptainRepository();
-      final approval = StreamController<bool>.broadcast();
+      final approval = StreamController<TeamAccess>.broadcast();
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await session.auth.close();
@@ -216,18 +225,110 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      session.teams['student']!.add((teamId: null, cached: false));
+      session.teams['student']!.add((teamIds: [], cached: false));
       await tester.pump();
       await tester.pump();
       await tester.pump();
       expect(session.joins, [('student', code)]);
-      approval.add(false);
+      approval.add((approved: false, captain: false));
       await tester.pumpAndSettle();
       expect(find.text('Waiting for captain approval'), findsOneWidget);
       expect(find.text('Approved workspace'), findsNothing);
-      approval.add(true);
+      approval.add((approved: true, captain: false));
       await tester.pumpAndSettle();
       expect(find.text('Approved workspace'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'existing member joins another team, waits for approval, and can switch back',
+    (tester) async {
+      final session = _Session();
+      final repository = MockCaptainRepository();
+      final access = <String, StreamController<TeamAccess>>{};
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await session.auth.close();
+        for (final events in [...session.teams.values, ...access.values]) {
+          await events.close();
+        }
+        await repository.dispose();
+      });
+      await tester.pumpWidget(
+        AccountGate(
+          session: session,
+          workspace: (_, _, _) => const SizedBox.shrink(),
+          captainRepository: (_) => repository,
+          inviteBase: Uri.parse('https://example.test/'),
+          approval: (_, id) => access
+              .putIfAbsent(id, StreamController<TeamAccess>.broadcast)
+              .stream,
+          teamName: (id) async =>
+              id == 'trial-team' ? 'First team' : 'Second team',
+          captainWorkspace: (_, id, _, switchTeams, dashboard) => MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Text('Workspace $id'),
+                  TextButton(
+                    onPressed: switchTeams,
+                    child: const Text('Switch team'),
+                  ),
+                  if (dashboard != null)
+                    const Text('Captain dashboard available'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      session.auth.add((
+        uid: 'student',
+        email: 'student@example.test',
+        verified: true,
+      ));
+      await tester.pump();
+      await tester.pump();
+      session.teams['student']!.add((teamIds: ['trial-team'], cached: false));
+      await tester.pump();
+      await tester.pump();
+      access['trial-team']!.add((approved: true, captain: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Workspace trial-team'), findsOneWidget);
+      expect(find.text('Captain dashboard available'), findsNothing);
+
+      await tester.tap(find.text('Switch team'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Join another team'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('join_display_name')),
+        'Student',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('join_invite_code')),
+        'second-invite000000000000000',
+      );
+      await tester.tap(find.text('Join team'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      access['second-team']!.add((approved: false, captain: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for captain approval'), findsOneWidget);
+      expect(find.text('Workspace second-team'), findsNothing);
+
+      access['second-team']!.add((approved: true, captain: true));
+      await tester.pumpAndSettle();
+      expect(find.text('Workspace second-team'), findsOneWidget);
+      expect(find.text('Captain dashboard available'), findsOneWidget);
+      await tester.tap(find.text('Switch team'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('First team'));
+      await tester.pump();
+      access['trial-team']!.add((approved: true, captain: false));
+      await tester.pumpAndSettle();
+      expect(find.text('Workspace trial-team'), findsOneWidget);
+      expect(find.text('Captain dashboard available'), findsNothing);
     },
   );
 }

@@ -13,7 +13,8 @@ class AccountPage extends StatefulWidget {
     this.onRetry,
     this.inviteCode,
     this.autoRequest,
-    this.onChooseRole,
+    this.onJoined,
+    this.onBackToTeams,
     this.collectDisplayName = false,
     this.waitingApproval = false,
   });
@@ -21,7 +22,8 @@ class AccountPage extends StatefulWidget {
   final AccountSession session;
   final Account? account;
   final bool loading;
-  final VoidCallback? onRetry, onChooseRole, autoRequest;
+  final VoidCallback? onRetry, onBackToTeams, autoRequest;
+  final ValueChanged<String>? onJoined;
   final String? inviteCode;
   final bool collectDisplayName, waitingApproval;
 
@@ -67,8 +69,17 @@ class _AccountPageState extends State<AccountPage> {
         return;
       }
       start();
-      _run(() => widget.session.joinTeam(account.uid, code));
+      _run(() => _join(account.uid, code));
     });
+  }
+
+  Future<void> _join(String uid, String code, {String? displayName}) async {
+    final team = await widget.session.joinTeam(
+      uid,
+      code,
+      displayName: displayName,
+    );
+    if (mounted) widget.onJoined?.call(team);
   }
 
   @override
@@ -334,7 +345,7 @@ class _AccountPageState extends State<AccountPage> {
                                 : () {
                                     if (_form.currentState!.validate()) {
                                       _run(
-                                        () => widget.session.joinTeam(
+                                        () => _join(
                                           account.uid,
                                           parseInviteCode(_invite.text)!,
                                           displayName: widget.collectDisplayName
@@ -346,11 +357,6 @@ class _AccountPageState extends State<AccountPage> {
                                   },
                             child: const Text('Join team'),
                           ),
-                          if (widget.onChooseRole case final choose?)
-                            TextButton(
-                              onPressed: _busy ? null : choose,
-                              child: const Text('Back to role choice'),
-                            ),
                         ] else ...[
                           const Text(
                             'Send a verification link, open it from your email, then return here.',
@@ -378,6 +384,12 @@ class _AccountPageState extends State<AccountPage> {
                           ),
                         ],
                       ],
+                      if (widget.onBackToTeams case final back?)
+                        TextButton(
+                          key: const ValueKey('back_to_teams'),
+                          onPressed: _busy ? null : back,
+                          child: const Text('Back to teams'),
+                        ),
                       if (account != null)
                         TextButton(
                           onPressed: _busy

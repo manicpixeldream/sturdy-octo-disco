@@ -27,20 +27,32 @@ service cloud.firestore {
         && activeInvite(get(path).data);
     }
 
-    function captain(teamId) {
-      return verified() &&
-        get(/databases/$(database)/documents/teams/$(teamId)).data.get('captainUid', '') == request.auth.uid;
+    function ownsTeam(teamId) {
+      return get(/databases/$(database)/documents/teams/$(teamId)).data.get('captainUid', '') == request.auth.uid;
+    }
+
+    function membershipKey(uid, teamId) {
+      return uid + '~' + teamId;
     }
 
     function joined(teamId, uid) {
-      return get(/databases/$(database)/documents/memberships/$(uid)).data.teamId == teamId;
+      let key = membershipKey(uid, teamId);
+      let legacy = /databases/$(database)/documents/memberships/$(uid);
+      return exists(/databases/$(database)/documents/teamMemberships/$(key))
+        || (exists(legacy) && get(legacy).data.teamId == teamId);
     }
 
     function belongsTo(teamId) {
       return verified()
         && exists(/databases/$(database)/documents/teams/$(teamId))
         && rosterMember(teamId, request.auth.uid)
-        && (captain(teamId) || joined(teamId, request.auth.uid));
+        && (ownsTeam(teamId) || joined(teamId, request.auth.uid));
+    }
+
+    function captain(teamId) {
+      return verified() && (ownsTeam(teamId)
+        || (belongsTo(teamId)
+          && get(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid)).data.get('teamRole', '') == 'captain'));
     }
 
     function newCaptainTeam(teamId) {
@@ -239,7 +251,7 @@ service cloud.firestore {
 
       match /members/{uid} {
         allow get: if verified() && request.auth.uid == uid
-          && (captain(teamId) || joined(teamId, uid));
+          && (ownsTeam(teamId) || joined(teamId, uid));
         allow create: if validName(request.resource.data.name, 100)
           && request.resource.data.id == uid
           && (
@@ -249,7 +261,8 @@ service cloud.firestore {
             || (captain(teamId) && joined(teamId, uid)
               && request.resource.data.keys().hasOnly(['id', 'name']))
           );
-        allow delete: if captain(teamId) && uid != request.auth.uid;
+        allow delete: if captain(teamId) && uid != request.auth.uid
+          && uid != get(/databases/$(database)/documents/teams/$(teamId)).data.get('captainUid', '');
       }
 
       match /cases/{caseId} {
@@ -321,6 +334,22 @@ service cloud.firestore {
         && validInviteSettings(request.resource.data);
     }
 
+    match /teamMemberships/{membershipId} {
+      allow read: if (verified() && resource.data.uid == request.auth.uid)
+        || captain(resource.data.teamId);
+      allow delete: if captain(resource.data.teamId)
+        && !rosterMember(resource.data.teamId, resource.data.uid);
+      allow create: if verified()
+        && request.resource.data.uid == request.auth.uid
+        && validTeamId(request.resource.data.teamId)
+        && membershipId == membershipKey(request.auth.uid, request.resource.data.teamId)
+        && request.resource.data.keys().hasOnly(['uid', 'teamId', 'inviteCode', 'displayName'])
+        && validName(request.resource.data.get('displayName', 'Team member'), 100)
+        && validCode(request.resource.data.inviteCode)
+        && matchesInvite(request.resource.data.inviteCode, request.resource.data.teamId);
+    }
+
+    // Existing app builds can still complete outstanding joins during rollout.
     match /memberships/{uid} {
       allow get: if (verified() && request.auth.uid == uid) || captain(resource.data.teamId);
       allow list: if captain(resource.data.teamId);

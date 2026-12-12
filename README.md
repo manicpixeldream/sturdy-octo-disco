@@ -17,6 +17,8 @@ flutter run -d chrome --dart-define=GAVEL_DEMO=true
 The command above runs the local demo. To exercise account sign-in and team
 invites, omit `--dart-define=GAVEL_DEMO=true` after completing the
 [Firebase setup](docs/plans/v2-firebase-firestore.md#firebase-setup-and-manual-smoke).
+From **Profile → Switch or join a team**, open a different workspace or join another team using an invite. Each team approves its own join requests. The Team tab shows **Captain dashboard** for the current team’s captain.
+
 Signed-in members read their team workspace from Firestore. They can complete
 or reopen their own tasks, and rostered members can post in Team Chat.
 Shared messages can link tasks and exhibits. Captains and coaches can assign

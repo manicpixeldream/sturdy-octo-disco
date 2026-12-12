@@ -64,7 +64,7 @@ v1 already routes UI → controllers → **interfaces** → mocks. v2 adds imple
 ### Auth model
 
 - Accounts can use verified email/password or Google sign-in on the web. Google uses the same team invite and membership checks. Native apps use email/password.
-- `memberships/{uid}` stores one team ID and the invite code used to join. Only the account owner can read it. Clients can create it with a valid invite but cannot modify or delete it.
+- New clients write one request per account and team at `teamMemberships/{uid}~{teamId}`. The account can list its own requests, and captains can manage requests for their current team. An invite creates a request. A captain approves it by adding the applicant to that team’s roster. Legacy `memberships/{uid}` records continue to work during rollout, including requests created by older builds.
 - Firebase Auth and a server-confirmed membership gate the normal web, iOS, and Android entry points. Demo builds use the original Welcome flow. The shared workspace reads Firestore data. Private draft storage remains scoped to account and team in the browser.
 
 ## Ordered iterations
@@ -96,7 +96,7 @@ Suggested tags: `v2.1`, `v2.2`, … (or keep working on a `v2` branch until a re
 ## Auth + team invite checklist
 
 - [x] Add Firebase Auth and membership gates on web, iOS, and Android.
-- [x] Enforce verified email, valid invites, and one membership per account in Firestore rules.
+- [x] Enforce verified email, valid invites, and one request per account and team in Firestore rules.
 - [x] Keep the guest demo and isolate account workspace storage.
 - [x] Add account widget coverage and Firestore emulator rules tests.
 - [x] `flutter analyze` passes.
@@ -132,7 +132,7 @@ delete the membership. The client has no invite administration UI.
 1. In an incognito window, open a workspace URL. Create an account, send and
    open the verification email, then select **I verified my email**.
 2. Try an invalid invite, then a valid one. Check that only the valid invite
-   opens the workspace and that the account's membership exists in Firestore.
+   creates a team request. Confirm the workspace opens after roster approval.
 3. Reload to confirm membership persists. Sign out from Profile and sign in
    again. Check that a different account cannot see the first account's
    browser drafts.

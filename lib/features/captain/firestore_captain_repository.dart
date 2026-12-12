@@ -31,12 +31,18 @@ class FirestoreCaptainRepository implements CaptainRepository {
 
   @override
   Future<CaptainTeamDetails> details(String teamId) async {
-    final (invites, memberships, roster) = await (
+    final (invites, legacy, memberships, roster) = await (
       db.collection('teamInvites').where('teamId', isEqualTo: teamId).get(),
       db.collection('memberships').where('teamId', isEqualTo: teamId).get(),
+      db.collection('teamMemberships').where('teamId', isEqualTo: teamId).get(),
       db.collection('teams').doc(teamId).collection('members').get(),
     ).wait;
     final memberIds = roster.docs.map((doc) => doc.id).toSet();
+    final requests = {
+      for (final doc in legacy.docs) doc.id: doc.data(),
+      for (final doc in memberships.docs)
+        doc.data()['uid'] as String: doc.data(),
+    };
     return (
       invites: [
         for (final doc in invites.docs)
@@ -47,11 +53,11 @@ class FirestoreCaptainRepository implements CaptainRepository {
           ),
       ],
       pending: [
-        for (final doc in memberships.docs)
-          if (!memberIds.contains(doc.id))
+        for (final entry in requests.entries)
+          if (!memberIds.contains(entry.key))
             (
-              uid: doc.id,
-              name: doc.data()['displayName'] as String? ?? 'Team member',
+              uid: entry.key,
+              name: entry.value['displayName'] as String? ?? 'Team member',
             ),
       ],
     );
@@ -110,15 +116,20 @@ class FirestoreCaptainRepository implements CaptainRepository {
       .set({'id': member.uid, 'name': member.name});
 
   @override
-  Future<void> decline(String teamId, String uid) {
-    final document = db.collection('memberships').doc(uid);
-    return db.runTransaction((transaction) async {
-      final request = await transaction.get(document);
-      if (!request.exists) return;
-      if (request.data()?['teamId'] != teamId) {
-        throw StateError('The request belongs to another team.');
-      }
-      transaction.delete(document);
-    });
+  Future<void> decline(String teamId, String uid) async {
+    final (legacy, memberships) = await (
+      db.collection('memberships').where('teamId', isEqualTo: teamId).get(),
+      db.collection('teamMemberships').where('teamId', isEqualTo: teamId).get(),
+    ).wait;
+    final batch = db.batch();
+    for (final doc in legacy.docs.where((doc) => doc.id == uid)) {
+      batch.delete(doc.reference);
+    }
+    for (final doc in memberships.docs.where(
+      (doc) => doc.data()['uid'] == uid,
+    )) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
   }
 }
