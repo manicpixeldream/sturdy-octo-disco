@@ -1,3 +1,4 @@
+import 'state/notices_controller.dart';
 import 'data/repositories/chat_repository.dart';
 import 'data/mock/mock_chat_repository.dart';
 import 'state/chat_controller.dart';
@@ -115,6 +116,13 @@ class _GavelAppState extends State<GavelApp> {
   late final ScheduleController _schedule;
   late final ExamController _exams;
   late final ChatController _chat;
+  NoticesController? _notices;
+
+  void _updateChatVisibility() {
+    _notices?.setChatVisible(
+      _router.routerDelegate.currentConfiguration.uri.path == Routes.teamChat,
+    );
+  }
 
   @override
   void initState() {
@@ -203,10 +211,23 @@ class _GavelAppState extends State<GavelApp> {
           ),
       _tasks,
     )..load();
+    if (_session.sharedWorkspace) {
+      _notices = NoticesController(
+        _case,
+        _roles,
+        _chat,
+        _session.currentTeammateId,
+        storage,
+      );
+      _router.routerDelegate.addListener(_updateChatVisibility);
+      _updateChatVisibility();
+    }
   }
 
   @override
   void dispose() {
+    _router.routerDelegate.removeListener(_updateChatVisibility);
+    _notices?.dispose();
     _router.dispose();
     _theme.dispose();
     _session.dispose();
@@ -234,6 +255,8 @@ class _GavelAppState extends State<GavelApp> {
         ChangeNotifierProvider.value(value: _schedule),
         ChangeNotifierProvider.value(value: _exams),
         ChangeNotifierProvider.value(value: _chat),
+        if (_notices case final notices?)
+          ChangeNotifierProvider.value(value: notices),
         ChangeNotifierProvider.value(value: _research),
       ],
       child: Consumer<ThemeController>(

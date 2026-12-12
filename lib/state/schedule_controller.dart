@@ -58,6 +58,17 @@ class ScheduleController extends LoadController {
   DateTime? get selectedDay => _selectedDay;
   static DateTime monday(DateTime date) =>
       DateTime(date.year, date.month, date.day - date.weekday + 1);
+  List<PracticeSession> upcomingForNotices(DateTime now) {
+    final cutoff = now.add(const Duration(hours: 24));
+    return [
+      for (final session in _sessions ?? const <PracticeSession>[])
+        if (session.participantIds.contains(teammateId) &&
+            !session.startsAt.isBefore(now) &&
+            !session.startsAt.isAfter(cutoff))
+          session,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
   List<PracticeSession> get weekSessions =>
       (_sessions ?? <PracticeSession>[])
           .where(

@@ -56,6 +56,8 @@ class ChatController extends LoadController {
   String? get caseId => _caseId;
   List<ChatMessage> _messages = const [];
   List<ChatMessage> get messages => _messages;
+  List<ChatMessage>? _serverMessages;
+  List<ChatMessage>? get serverMessages => _serverMessages;
   bool _loaded = false, _sending = false, _sendFailed = false;
   bool get isLoaded => _loaded;
   bool get isSending => _sending;
@@ -75,6 +77,7 @@ class ChatController extends LoadController {
       _version++;
       _caseId = id;
       _messages = const [];
+      _serverMessages = null;
       _loaded = false;
       _sending = false;
       _sendFailed = false;
@@ -127,8 +130,16 @@ class ChatController extends LoadController {
     }
 
     final repository = _repository;
-    if (repository is LiveChatRepository) {
-      await watchWith(repository.watchMessages(id), apply);
+    if (repository is ChatFeedRepository) {
+      await watchWith(repository.watchChatFeed(id), (snapshot) {
+        apply(snapshot.messages);
+        if (!snapshot.fromCache) _serverMessages = _messages;
+      });
+    } else if (repository is LiveChatRepository) {
+      await watchWith(repository.watchMessages(id), (messages) {
+        apply(messages);
+        _serverMessages = _messages;
+      });
     } else {
       await loadWith(() => _repository.fetchMessages(id), apply);
     }
