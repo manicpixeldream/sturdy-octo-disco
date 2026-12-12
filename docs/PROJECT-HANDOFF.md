@@ -57,7 +57,7 @@ CI also runs a web build and checks an unsigned iOS build. Developers run the br
 The Firebase code implements email and web Google Auth, invite redemption,
 team reads, task completion, chat sends, role assignments, and practice follow-ups. See the
 [v2 rollout checklist](plans/v2-firebase-firestore.md#shared-write-checklist)
-for current deployment and manual verification status.
+for current deployment and manual verification status. The Spark roadmap uses external HTTPS links for case packets and exhibits. File access follows the external provider’s sharing settings.
 
 ## Consistency audit
 
@@ -85,7 +85,7 @@ Firestore rules configured. Live team acceptance testing remains open. Offline r
 Use the root [plan.md](../plan.md) agent routing table. Detailed plans live under [docs/plans/](plans/).
 
 1. Tag the verified web alpha when ready to publish. The [alpha completion record](plans/v1-alpha.md) captures the hosted checks.
-2. Continue [v2 Firebase / Firestore](plans/v2-firebase-firestore.md) with live team and offline verification after Firebase setup.
+2. Continue [v2 Firebase / Firestore](plans/v2-firebase-firestore.md) with live team and offline verification after Firebase setup, then add in-app notices using existing roles, chat, and practice data.
 3. v3 iPhone + Android device testing (former Beta): [plans/v3-mobile-device-testing.md](plans/v3-mobile-device-testing.md).
-4. v4 ChatGPT LLM (former plan “v3”): [plans/v4-chatgpt-llm.md](plans/v4-chatgpt-llm.md).
+4. Live AI is deferred pending a Spark-compatible backend decision: [plans/v4-chatgpt-llm.md](plans/v4-chatgpt-llm.md).
 5. v5 pre-launch / later ideas: [plans/v5-prelaunch-and-future.md](plans/v5-prelaunch-and-future.md).

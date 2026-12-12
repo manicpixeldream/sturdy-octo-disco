@@ -8,6 +8,7 @@ class Exhibit {
     required this.number,
     required this.title,
     required this.description,
+    this.fileUrl,
   });
 
   factory Exhibit.fromMap(Map<String, Object?> map) => Exhibit(
@@ -16,8 +17,10 @@ class Exhibit {
     number: map['number']! as int,
     title: map['title']! as String,
     description: map['description']! as String,
+    fileUrl: map['fileUrl'] as String?,
   );
 
+  final String? fileUrl;
   final String id;
   final String caseId;
   final int number;
@@ -27,12 +30,15 @@ class Exhibit {
   String get label => 'Ex. $number';
 
   Exhibit copyWith({
+    String? fileUrl,
+    bool clearFileUrl = false,
     String? id,
     String? caseId,
     int? number,
     String? title,
     String? description,
   }) => Exhibit(
+    fileUrl: clearFileUrl ? null : fileUrl ?? this.fileUrl,
     id: id ?? this.id,
     caseId: caseId ?? this.caseId,
     number: number ?? this.number,
@@ -41,6 +47,7 @@ class Exhibit {
   );
 
   Map<String, Object?> toMap() => {
+    if (fileUrl?.trim().isNotEmpty ?? false) 'fileUrl': fileUrl,
     'id': id,
     'caseId': caseId,
     'number': number,
@@ -55,8 +62,10 @@ class Exhibit {
       other.caseId == caseId &&
       other.number == number &&
       other.title == title &&
-      other.description == description;
+      other.description == description &&
+      other.fileUrl == fileUrl;
 
   @override
-  int get hashCode => Object.hash(id, caseId, number, title, description);
+  int get hashCode =>
+      Object.hash(id, caseId, number, title, description, fileUrl);
 }

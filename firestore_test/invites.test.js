@@ -8,6 +8,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -415,4 +416,67 @@ test('captain onboarding creates a team atomically and gates access until roster
   await assertSucceeds(updateDoc(invite(captain), {active: false}));
   await assertFails(getDoc(invite(student)));
   await assertFails(setDoc(membership(rejected, declined), {teamId, inviteCode: code}));
+});
+
+test('only captains and coaches can add exhibits and edit active case links', async () => {
+  const materialsTeam = 'materials-team';
+  const caseId = 'first_case';
+  const fileUrl = 'https://drive.google.com/file/d/example/view';
+  const roles = {
+    'materials-captain': 'captain',
+    'materials-coach': 'coach',
+    'materials-member': null,
+  };
+  const caseRef = (db, id = caseId) => doc(db, 'teams', materialsTeam, 'cases', id);
+  const exhibitRef = (db, id = 'photo', parent = caseId) =>
+    doc(caseRef(db, parent), 'exhibits', id);
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'teams', materialsTeam), { activeCaseId: caseId });
+    for (const [uid, role] of Object.entries(roles)) {
+      await setDoc(doc(db, 'memberships', uid), { teamId: materialsTeam });
+      await setDoc(doc(db, 'teams', materialsTeam, 'members', uid), {
+        name: uid,
+        ...(role ? { teamRole: role } : {}),
+      });
+    }
+    for (const id of [caseId, 'old_case']) {
+      await setDoc(caseRef(db, id), { title: 'Trial', summary: '', trialDate: '2027-01-01' });
+    }
+  });
+
+  const signedIn = (id) => env.authenticatedContext(id, { email_verified: true }).firestore();
+  const captain = signedIn('materials-captain');
+  const coach = signedIn('materials-coach');
+  const member = signedIn('materials-member');
+  const outsider = signedIn('materials-outsider');
+  const exhibit = { caseId, number: 1, title: 'Photo', description: 'Scene photo' };
+
+  await assertFails(setDoc(exhibitRef(member), exhibit));
+  await assertFails(setDoc(exhibitRef(outsider), exhibit));
+  await assertFails(setDoc(exhibitRef(captain, 'old', 'old_case'), { ...exhibit, caseId: 'old_case' }));
+  await assertFails(setDoc(exhibitRef(captain), { ...exhibit, contents: 'file data' }));
+  await assertFails(setDoc(exhibitRef(captain), { ...exhibit, caseId: 'old_case' }));
+  await assertFails(setDoc(exhibitRef(captain), { ...exhibit, number: 0 }));
+  await assertFails(setDoc(exhibitRef(captain), { ...exhibit, fileUrl: 'http://example.com/photo' }));
+  await assertSucceeds(setDoc(exhibitRef(captain), exhibit));
+  await assertSucceeds(setDoc(exhibitRef(coach, 'report'), { ...exhibit, number: 2, fileUrl }));
+  await assertSucceeds(getDoc(exhibitRef(member)));
+  await assertFails(getDoc(exhibitRef(outsider)));
+
+  await assertFails(updateDoc(exhibitRef(member), { fileUrl }));
+  await assertFails(updateDoc(exhibitRef(coach), { fileUrl, title: 'Changed' }));
+  await assertFails(updateDoc(exhibitRef(captain), { fileUrl: 'https://' }));
+  await assertFails(updateDoc(exhibitRef(captain), { fileUrl: fileUrl.padEnd(2049, 'a') }));
+  await assertSucceeds(updateDoc(exhibitRef(coach), { fileUrl }));
+  await assertSucceeds(updateDoc(exhibitRef(captain), { fileUrl: deleteField() }));
+  await assertFails(deleteDoc(exhibitRef(captain)));
+
+  await assertFails(updateDoc(caseRef(member), { packetUrl: fileUrl }));
+  await assertFails(updateDoc(caseRef(captain), { packetUrl: fileUrl, summary: 'Changed' }));
+  await assertFails(updateDoc(caseRef(coach), { packetUrl: 'javascript:alert(1)' }));
+  await assertFails(updateDoc(caseRef(coach), { packetUrl: null }));
+  await assertSucceeds(updateDoc(caseRef(captain), { packetUrl: fileUrl }));
+  await assertSucceeds(updateDoc(caseRef(coach), { packetUrl: 'https://example.com/new' }));
+  await assertSucceeds(updateDoc(caseRef(coach), { packetUrl: deleteField() }));
 });

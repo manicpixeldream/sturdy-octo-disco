@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'load_controller.dart';
 
 import '../core/clock.dart';
+import '../core/case_file_url.dart';
 import '../core/storage/workspace_storage.dart';
 import '../core/dates.dart';
 import '../data/models/case_file.dart';
@@ -61,6 +62,53 @@ class CaseController extends LoadController {
   CaseBrief? get brief => _brief;
   bool get isBriefLoading => _isBriefLoading;
   bool get briefFailed => _briefFailed;
+
+  bool get supportsMaterialsEditing => _repository is CaseMaterialsRepository;
+
+  CaseMaterialsRepository _materialsFor(String caseId) {
+    final repository = _repository;
+    if (isDisposed ||
+        _activeCase?.id != caseId ||
+        loadFailed ||
+        repository is! CaseMaterialsRepository) {
+      throw StateError('Case materials are unavailable.');
+    }
+    return repository as CaseMaterialsRepository;
+  }
+
+  String newExhibitId(String caseId) =>
+      _materialsFor(caseId).newExhibitId(caseId);
+
+  Future<void> addExhibit(Exhibit exhibit) async {
+    _validateLink(exhibit.fileUrl);
+    await _materialsFor(exhibit.caseId).addExhibit(exhibit);
+    if (!isLive) await load();
+  }
+
+  Future<void> updateExhibitLink(
+    String caseId,
+    String exhibitId,
+    String? url,
+  ) async {
+    _validateLink(url);
+    if (exhibitById(exhibitId)?.caseId != caseId) {
+      throw StateError('Exhibit unavailable.');
+    }
+    await _materialsFor(caseId).updateExhibitLink(caseId, exhibitId, url);
+    if (!isLive) await load();
+  }
+
+  Future<void> updatePacketLink(String caseId, String? url) async {
+    _validateLink(url);
+    await _materialsFor(caseId).updatePacketLink(caseId, url);
+    if (!isLive) await load();
+  }
+
+  void _validateLink(String? url) {
+    if (url != null && parseCaseFileUrl(url) == null) {
+      throw ArgumentError('Enter a valid HTTPS link.');
+    }
+  }
 
   String argumentDraft(String caseId, TrialPhase phase) =>
       _argumentDrafts[(caseId, phase)] ?? '';

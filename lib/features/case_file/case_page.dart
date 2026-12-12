@@ -1,7 +1,12 @@
+import 'package:url_launcher/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/case_file_url.dart';
+import '../../data/models/exhibit.dart';
+import '../../state/team_controller.dart';
+import 'widgets/case_material_editor.dart';
 import '../../core/keys.dart';
 import '../../core/widgets/load_failure.dart';
 import '../../state/session_controller.dart';
@@ -92,11 +97,51 @@ class _CasePageState extends State<CasePage> {
     );
   }
 
+  Future<void> _openFile(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Show the same feedback when the platform cannot open the link.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the file link.')),
+      );
+    }
+  }
+
+  void _editMaterial({
+    required String title,
+    String? initialUrl,
+    bool addingExhibit = false,
+    required Future<void> Function(int?, String, String, String?) save,
+  }) {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => CaseMaterialEditor(
+        title: title,
+        initialUrl: initialUrl,
+        addingExhibit: addingExhibit,
+        save: save,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    context.watch<SessionController>();
+    final session = context.watch<SessionController>();
     final controller = context.watch<CaseController>();
     final caseFile = controller.activeCase;
+    final packetUrl = parseCaseFileUrl(caseFile?.packetUrl);
+    final canEdit =
+        session.sharedWorkspace &&
+        controller.supportsMaterialsEditing &&
+        context
+                .watch<TeamController?>()
+                ?.byId(session.currentTeammateId)
+                ?.canAssignRoles ==
+            true;
     for (final fact in controller.brief?.facts ?? []) {
       _factKeys.putIfAbsent(fact.id, () => GlobalKey());
     }
@@ -138,6 +183,32 @@ class _CasePageState extends State<CasePage> {
                   witnessCount: controller.witnesses.length,
                   affidavitCount: controller.affidavits.length,
                 ),
+                if (packetUrl != null || canEdit)
+                  Wrap(
+                    children: [
+                      if (packetUrl != null)
+                        TextButton(
+                          key: const ValueKey('open_case_packet'),
+                          onPressed: () => _openFile(packetUrl),
+                          child: const Text('Open case packet'),
+                        ),
+                      if (canEdit)
+                        TextButton(
+                          key: const ValueKey('edit_case_packet_link'),
+                          onPressed: () => _editMaterial(
+                            title: 'Case packet link',
+                            initialUrl: caseFile.packetUrl,
+                            save: (_, _, _, url) =>
+                                controller.updatePacketLink(caseFile.id, url),
+                          ),
+                          child: Text(
+                            packetUrl == null
+                                ? 'Add case packet link'
+                                : 'Edit case packet link',
+                          ),
+                        ),
+                    ],
+                  ),
                 const SizedBox(height: Spacing.sm),
                 SectionChips(
                   selected: _section,
@@ -176,6 +247,39 @@ class _CasePageState extends State<CasePage> {
                     ),
                     CaseSection.exhibits => ExhibitsSection(
                       exhibits: controller.exhibits,
+                      onOpenFile: _openFile,
+                      onAdd: canEdit
+                          ? () {
+                              final id = controller.newExhibitId(caseFile.id);
+                              _editMaterial(
+                                title: 'Add exhibit',
+                                addingExhibit: true,
+                                save: (number, title, description, url) =>
+                                    controller.addExhibit(
+                                      Exhibit(
+                                        id: id,
+                                        caseId: caseFile.id,
+                                        number: number!,
+                                        title: title,
+                                        description: description,
+                                        fileUrl: url,
+                                      ),
+                                    ),
+                              );
+                            }
+                          : null,
+                      onEditLink: canEdit
+                          ? (exhibit) => _editMaterial(
+                              title: 'Exhibit file link',
+                              initialUrl: exhibit.fileUrl,
+                              save: (_, _, _, url) =>
+                                  controller.updateExhibitLink(
+                                    caseFile.id,
+                                    exhibit.id,
+                                    url,
+                                  ),
+                            )
+                          : null,
                       onResearch: (exhibit) => context.push(
                         Routes.research,
                         extra: ResearchContext(

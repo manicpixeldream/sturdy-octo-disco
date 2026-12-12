@@ -128,6 +128,17 @@ service cloud.firestore {
         in ['captain', 'coach'];
     }
 
+    function canEditCaseMaterials(teamId, caseId) {
+      return belongsTo(teamId) && canAssignRoles(teamId)
+        && get(/databases/$(database)/documents/teams/$(teamId)).data.activeCaseId == caseId;
+    }
+
+    function validOptionalFileLink(data, field) {
+      return !(field in data) || (data[field] is string
+        && data[field].size() <= 2048
+        && data[field].matches('^https://([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:]+\\])(:[0-9]{1,5})?([/?#][^\\s]*)?$'));
+    }
+
     function roleTaskId(caseId, roleId, slot) {
       return 'role.' + caseId + '.' + roleId + '.' + (slot == 0 ? '0' : slot == 1 ? '1' : '2');
     }
@@ -248,6 +259,9 @@ service cloud.firestore {
           && request.resource.data.summary == ''
           && request.resource.data.trialDate is string
           && request.resource.data.trialDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+        allow update: if canEditCaseMaterials(teamId, caseId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packetUrl'])
+          && validOptionalFileLink(request.resource.data, 'packetUrl');
       }
 
       match /{collection}/{id} {
@@ -268,6 +282,22 @@ service cloud.firestore {
         allow create: if belongsTo(teamId)
           && messageId.matches('^[A-Za-z0-9_-]{1,128}$')
           && validMessage(request.resource.data, teamId);
+      }
+
+      match /cases/{caseId}/exhibits/{exhibitId} {
+        allow create: if canEditCaseMaterials(teamId, caseId)
+          && exists(/databases/$(database)/documents/teams/$(teamId)/cases/$(caseId))
+          && validRecordId(exhibitId)
+          && request.resource.data.keys().hasOnly(['caseId', 'number', 'title', 'description', 'fileUrl'])
+          && request.resource.data.caseId == caseId
+          && request.resource.data.number is int
+          && request.resource.data.number >= 1 && request.resource.data.number <= 999999
+          && validName(request.resource.data.title, 160)
+          && validName(request.resource.data.description, 4000)
+          && validOptionalFileLink(request.resource.data, 'fileUrl');
+        allow update: if canEditCaseMaterials(teamId, caseId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fileUrl'])
+          && validOptionalFileLink(request.resource.data, 'fileUrl');
       }
 
       match /cases/{caseId}/roles/{roleId} {

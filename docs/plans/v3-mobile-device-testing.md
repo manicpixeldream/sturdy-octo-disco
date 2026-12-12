@@ -77,5 +77,5 @@ Prefer fixing layout/platform bugs over inventing parallel mobile-only screens.
 
 - **Do not change bundle ID here** unless v2 Firebase/Apple config is updated in lockstep. Mismatched IDs break GoogleService, push, and store builds.
 - If v2 skipped finalizing the ID, stop and fix IDs in v2 before deep device work.
-- APNs / push end-to-end belongs after FCM setup in v2 and a physical iPhone here.
+- Once v2 in-app notices are implemented, verify role, chat, and practice notices on device. Automatic push is outside the Spark roadmap.
 - Keyboard and safe-area fixes should stay in shared widgets/theme so web and phone stay aligned.

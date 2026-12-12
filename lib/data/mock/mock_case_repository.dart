@@ -6,26 +6,67 @@ import '../models/exhibit.dart';
 import '../models/witness.dart';
 import '../repositories/case_repository.dart';
 
-class MockCaseRepository implements CaseRepository {
+class MockCaseRepository implements CaseRepository, CaseMaterialsRepository {
   MockCaseRepository({
-    required this.activeCase,
+    required this._activeCase,
     required List<Exhibit> exhibits,
     required List<Witness> witnesses,
     List<Affidavit> affidavits = const [],
     List<Stipulation> stipulations = const [],
     List<TimingRule> timingRules = const [],
-  }) : _exhibits = List.unmodifiable(exhibits),
+  }) : _exhibits = List.of(exhibits),
        _witnesses = List.unmodifiable(witnesses),
        _affidavits = List.unmodifiable(affidavits),
        _stipulations = List.unmodifiable(stipulations),
        _timingRules = List.unmodifiable(timingRules);
 
-  final CaseFile activeCase;
+  CaseFile _activeCase;
+  CaseFile get activeCase => _activeCase;
+  int _nextExhibit = 0;
   final List<Exhibit> _exhibits;
   final List<Witness> _witnesses;
   final List<Affidavit> _affidavits;
   final List<Stipulation> _stipulations;
   final List<TimingRule> _timingRules;
+
+  @override
+  String newExhibitId(String caseId) {
+    String id;
+    do {
+      id = 'added_exhibit_${_nextExhibit++}';
+    } while (_exhibits.any((item) => item.id == id));
+    return id;
+  }
+
+  @override
+  Future<void> addExhibit(Exhibit exhibit) async {
+    if (!_exhibits.any((item) => item.id == exhibit.id)) _exhibits.add(exhibit);
+  }
+
+  @override
+  Future<void> updateExhibitLink(
+    String caseId,
+    String exhibitId,
+    String? url,
+  ) async {
+    final index = _exhibits.indexWhere(
+      (item) => item.id == exhibitId && item.caseId == caseId,
+    );
+    if (index == -1) throw StateError('Exhibit unavailable.');
+    _exhibits[index] = _exhibits[index].copyWith(
+      fileUrl: url,
+      clearFileUrl: url == null,
+    );
+  }
+
+  @override
+  Future<void> updatePacketLink(String caseId, String? url) async {
+    if (_activeCase.id != caseId) throw StateError('Case unavailable.');
+    _activeCase = _activeCase.copyWith(
+      packetUrl: url,
+      clearPacketUrl: url == null,
+    );
+  }
 
   @override
   Future<CaseFile> fetchActiveCase() async => activeCase;

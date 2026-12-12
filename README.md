@@ -2,7 +2,7 @@
 
 Gavel is a Flutter workspace for mock trial preparation. The browser demo
 includes the complete alpha workflow. Firebase team workspaces are under
-development. See the [roadmap](plan.md) and [alpha completion record](docs/plans/v1-alpha.md).
+development on Firebase’s free Spark plan. See the [roadmap](plan.md) and [alpha completion record](docs/plans/v1-alpha.md).
 
 ## Run locally
 
@@ -27,6 +27,8 @@ can show previously loaded team data during a connection interruption. Private
 browser drafts stay on the device. See the
 [team seed instructions](docs/plans/v2-firebase-firestore.md#seed-and-verify-a-team)
 for a sample workspace.
+
+In a shared workspace, captains and coaches can add exhibits and manage the HTTPS links for exhibits and the case packet. Members can open those links from Case. Keep files in your team’s usual file service and give teammates access there. Gavel stores only the link.
 
 The UI supports phone, tablet, and desktop widths. Global navigation changes
 from a bottom bar to a sidebar on wider screens. The bundled Fraunces and Inter
@@ -79,7 +81,7 @@ Cmd+Enter sends; Enter adds a newline. Loading errors have retry controls.
 Demo messages stay in the browser. In a Firebase team workspace, rostered
 members can send to the team's active case once the Firestore rules are deployed.
 Shared messages receive a server timestamp. Drafts stay local. Notifications,
-read receipts, and online presence are future work.
+read receipts, and online presence are future work. Planned in-app notices will use data already loaded for roles, chat, and practice.
 
 ## Examination Builder in v0.9
 
@@ -138,7 +140,7 @@ and teammates are not notified. Firebase teams use the same role views with assi
 - **Ask:** use a suggestion or enter a question. Responses are prepared,
   keyword-matched demonstrations with numbered points and citations in the
   browser demo. Firebase teams receive general training references and can read
-  their own case materials in the Library. Live AI and web research are planned.
+  their own case materials in the Library. Live AI is deferred pending a backend design that preserves Spark.
 - **Library:** browse the source catalogue, save references, and search saved
   sources by title/citation. Saves and research history are stored in this browser.
 - **Sources:** read the source summary or original sample packet text, copy an

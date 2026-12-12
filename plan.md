@@ -4,13 +4,14 @@
 
 > Gavel is a mock trial preparation app for student competitors that uses AI research and team collaboration tools to turn scattered case materials into a structured courtroom strategy.
 
-In v1, AI features run on mock data behind repository and service interfaces. Later versions swap in Firebase (v2) and ChatGPT via Cloud Functions (v4). Detail for each version lives under [`docs/plans/`](docs/plans/).
+In v1, AI features run on mock data behind repository and service interfaces. v2 uses Firebase for shared data. Live AI (v4) is deferred. Detail for each version lives under [`docs/plans/`](docs/plans/).
 
 ## Guiding rules
 
+- Gavel must run on Firebase’s free Spark plan. Features may not require Blaze, including Firebase Storage and Cloud Functions.
 - Small slices: one feature (or hardening) slice per iteration; tag when reviewable.
 - **One page per file.** Feature-only widgets live in that feature’s `widgets/` folder. Shared UI goes in `lib/core/widgets/`.
-- Pages talk to **repository/service interfaces**, not concrete backends. Mocks in v1; Firestore in v2; OpenAI adapters in v4.
+- Pages talk to **repository/service interfaces**, not concrete backends. Mocks in v1; Firestore in v2.
 - State: `provider` + `ChangeNotifier`. Navigation: `go_router` + `StatefulShellRoute` for the five tabs.
 - Stable `ValueKey`s on interactive/asserted widgets.
 - Tests mirror `lib/`. Every slice adds unit/widget coverage for what it touches.
@@ -26,7 +27,7 @@ Pinned SDK: Flutter **3.50.0** / Dart **3.14.0** (`pubspec.lock`, CI). Workspace
 | v1.0 alpha | **Verified, tag pending** | Alpha features, screen-state audit, goldens, Chrome flow, and coverage |
 | v2 | **In progress** | FlutterFire, Auth/invites, and Firestore reads and shared writes implemented; rollout and offline validation pending |
 | v3 | **Planned** | iPhone + Android device validation (former Beta) |
-| v4 | **Planned** | ChatGPT researcher / case brief via Cloud Functions (former “v3”) |
+| v4 | **Deferred** | Live AI research and case briefs, pending a Spark-compatible design |
 | v5 | **Planned** | Pre-launch extras; coach/judge, timer, iPad, later ideas |
 
 ## Agent routing
@@ -38,7 +39,7 @@ To work on a version, open **`@plan.md`** and the matching file under **`docs/pl
 | v0.1–v0.11 + v1.0 | Alpha completion record | [`docs/plans/v1-alpha.md`](docs/plans/v1-alpha.md) | Verified, tag pending |
 | v2 | Firebase + Firestore | [`docs/plans/v2-firebase-firestore.md`](docs/plans/v2-firebase-firestore.md) | In progress |
 | v3 | iPhone + Android device testing | [`docs/plans/v3-mobile-device-testing.md`](docs/plans/v3-mobile-device-testing.md) | Planned |
-| v4 | ChatGPT LLM researcher / case brief | [`docs/plans/v4-chatgpt-llm.md`](docs/plans/v4-chatgpt-llm.md) | Planned |
+| v4 | Live AI research / case brief | [`docs/plans/v4-chatgpt-llm.md`](docs/plans/v4-chatgpt-llm.md) | Deferred |
 | v5 | Pre-launch + future ideas | [`docs/plans/v5-prelaunch-and-future.md`](docs/plans/v5-prelaunch-and-future.md) | Planned |
 
 How-to index: [`docs/plans/README.md`](docs/plans/README.md).
@@ -61,7 +62,7 @@ Build the next slice of @docs/plans/v3-mobile-device-testing.md
 ```
 
 ```text
-Build the next slice of @docs/plans/v4-chatgpt-llm.md
+Review the open live AI decisions in @docs/plans/v4-chatgpt-llm.md
 ```
 
 **Ordering note:** Firebase (v2) comes before device Beta (v3). Finalize iOS bundle ID and Android `applicationId` early in v2 so FlutterFire and later device/push setup stay aligned. Details are in the v2 and v3 plan files.

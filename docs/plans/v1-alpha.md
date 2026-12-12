@@ -30,7 +30,7 @@ Ship a working **web-only alpha** of Gavel: mock trial prep with mock AI behind 
 ## Where each part of the product description lives
 
 - **One consolidated workspace**: Case tab (v0.5), Arguments and Examination Builder (v0.9)
-- **AI-parsed case briefs**: Case brief section (v0.5); mock in v1, ChatGPT in v4
+- **AI-parsed case briefs**: Case brief section (v0.5); prepared demo; live AI deferred
 - **Timing rules**: Rules in Case (v0.5); time estimate vs limit in Examination Builder (v0.9)
 - **Role assignments with task queues**: Team + Assign Role (v0.7); My tasks in Me (v0.8)
 - **Research hub**: Research tab (v0.6)
@@ -41,7 +41,7 @@ Ship a working **web-only alpha** of Gavel: mock trial prep with mock AI behind 
 
 Pages → `ChangeNotifier` controllers → repository/service **interfaces** → mock implementations + seed data.
 
-Later versions swap in Firestore (v2) and ChatGPT via Cloud Functions (v4) without rewriting UI.
+v2 swaps in Firestore without rewriting UI. Live AI is deferred in v4.
 
 ```mermaid
 flowchart LR
@@ -73,7 +73,7 @@ flowchart LR
   end
   MockImpl["Mock impls + seed data (v1)"]
   FirestoreImpl["Firestore impls (v2)"]
-  OpenAIImpl["ChatGPT via Cloud Functions (v4)"]
+  OpenAIImpl["Live AI service (deferred v4)"]
   ui --> state --> data
   data --> MockImpl
   data -.-> FirestoreImpl

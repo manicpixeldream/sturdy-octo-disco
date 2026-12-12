@@ -33,3 +33,13 @@ typedef CasePacket = (
 abstract interface class LiveCaseRepository implements CaseRepository {
   Stream<CasePacket> watchCase();
 }
+
+abstract interface class CaseMaterialsRepository {
+  String newExhibitId(String caseId);
+
+  Future<void> addExhibit(Exhibit exhibit);
+
+  Future<void> updateExhibitLink(String caseId, String exhibitId, String? url);
+
+  Future<void> updatePacketLink(String caseId, String? url);
+}

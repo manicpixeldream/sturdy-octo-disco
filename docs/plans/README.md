@@ -19,9 +19,9 @@ Run Flutter analysis and tests, and the emulator rules tests if Firestore rules 
 | File | Version |
 |---|---|
 | [v1-alpha.md](v1-alpha.md) | v0.1–v1.0 alpha completion record |
-| [v2-firebase-firestore.md](v2-firebase-firestore.md) | Firebase Auth, Firestore, Storage, FCM |
+| [v2-firebase-firestore.md](v2-firebase-firestore.md) | Firebase Auth, Firestore, external file links, and planned in-app notices |
 | [v3-mobile-device-testing.md](v3-mobile-device-testing.md) | iPhone + Android device validation |
-| [v4-chatgpt-llm.md](v4-chatgpt-llm.md) | ChatGPT researcher / case brief via Cloud Functions |
+| [v4-chatgpt-llm.md](v4-chatgpt-llm.md) | Deferred live AI research and case briefs |
 | [v5-prelaunch-and-future.md](v5-prelaunch-and-future.md) | Pre-launch extras and later product ideas |
 
 Milestone review notes stay in `docs/v0.*-review.md` (do not delete).

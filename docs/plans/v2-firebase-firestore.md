@@ -2,13 +2,15 @@
 
 **Status:** FlutterFire bootstrap, email Auth + team invites, and the Firestore read path are implemented. Firebase setup and browser smoke are pending. Shared writes are implemented in code and await rollout. Offline reads are enabled for a workspace opened online. Live device smoke is pending.
 
-**Purpose:** Accounts, shared team data, real-time sync, storage, and notifications.
+**Purpose:** Accounts, shared team data, real-time sync, external file links, and in-app notices.
 
 Root roadmap: [`plan.md`](../../plan.md).
 
 ## Goal
 
-Replace browser-local mock data with Firebase so teammates share cases, tasks, chat, and readiness in real time, with Auth, Storage, security rules, and FCM.
+Replace browser-local mock data with Firebase so teammates share cases, tasks, chat, and readiness in real time, with Auth, security rules, external file links, and in-app notices.
+
+Gavel runs on the free Spark plan. [Firebase’s Standard edition Firestore pricing](https://firebase.google.com/pricing) lists 50,000 document reads, 20,000 writes, and 20,000 deletes per day, plus 1 GiB of stored data and 10 GiB of monthly egress. Keep listeners scoped to the active team and case and reuse loaded data to conserve reads.
 
 ## Non-goals
 
@@ -82,14 +84,14 @@ Suggested tags: `v2.1`, `v2.2`, … (or keep working on a `v2` branch until a re
    follow-ups are implemented. Task snapshots update shared readiness.
    Transactions require a connection. An already authorized workspace can display cached data with a connection notice.
 
-5. **Storage**  
-   Upload case packet PDFs and exhibit images to Firebase Storage; link from case models.
+5. **External case and exhibit links**
+   Captains and coaches add exhibits and manage optional HTTPS links to case packets and exhibit files. Keep files in the team’s existing service (such as Google Drive). Firestore holds only the links. The file’s own sharing settings determine who can open it.
 
 6. **Security rules**  
    Only team members read/write their team; only captain/coach assign roles. Test with Firebase Emulator Suite.
 
-7. **Notifications (FCM)**  
-   “You were assigned a role”, new chat messages, practice reminders. iOS: APNs key + push capability in Xcode (device delivery verified in v3).
+7. **In-app notices**
+   Show new role assignments, new chat messages, and upcoming practice using the data the app already loads. Automatic push delivery needs a trusted server to send messages. Push is outside this slice.
 
 ## Auth + team invite checklist
 
@@ -214,8 +216,7 @@ still needs a server-confirmed membership before it opens a shared workspace.
 
 ## Live database acceptance checklist
 
-Run this checklist against a dedicated test team. Storage uploads and
-notifications are separate v2 slices.
+Run this checklist against a dedicated test team. External file links and in-app notices are separate v2 slices.
 
 ### Prepare the test environment
 
@@ -307,5 +308,5 @@ node tool/import_harmon.mjs gavel-21e6a TEST_TEAM_ID /tmp/gavel-harmon.json
 - **Bundle ID first.** Finalize iOS bundle ID and Android `applicationId` before or in slice 1. v3 device installs and push certs assume that ID is stable.
 - Original plan put device Beta before Firebase for this reason; the roadmap now does Firebase next, so the ID work moves into v2 prerequisites/slice 1 instead of waiting for v3.
 - Avoid changing application IDs between FlutterFire configure (v2) and App Store / Play device testing (v3).
-- FCM on iOS needs APNs; configure in v2, validate on a physical iPhone in v3.
-- Keep OpenAI keys out of the client; LLM work stays in v4 behind Cloud Functions.
+- Validate in-app notices on devices after the v2 notice slice is implemented.
+- Keep OpenAI keys out of the client; live AI is deferred in v4 pending a Spark-compatible design.

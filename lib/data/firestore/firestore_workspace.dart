@@ -118,11 +118,60 @@ class FirestoreWorkspace {
 }
 
 class FirestoreCaseRepository
-    implements LiveCaseRepository, LiveCaseBriefService {
+    implements
+        LiveCaseRepository,
+        LiveCaseBriefService,
+        CaseMaterialsRepository {
   FirestoreCaseRepository(this._team);
   final _Document _team;
 
   _Document _case(String id) => _team.collection('cases').doc(id);
+
+  @override
+  String newExhibitId(String caseId) =>
+      _case(caseId).collection('exhibits').doc().id;
+
+  @override
+  Future<void> addExhibit(Exhibit exhibit) async {
+    final reference = _case(exhibit.caseId)
+        .collection('exhibits')
+        .doc(exhibit.id);
+    await _team.firestore.runTransaction((transaction) async {
+      final existing = await transaction.get(reference);
+      if (!existing.exists) {
+        transaction.set(reference, exhibit.toMap()..remove('id'));
+      } else {
+        final saved = Exhibit.fromMap(_data(existing));
+        if (saved.copyWith(
+              fileUrl: exhibit.fileUrl,
+              clearFileUrl: exhibit.fileUrl == null,
+            ) !=
+            exhibit) {
+          throw StateError('This exhibit already exists.');
+        }
+      }
+    });
+  }
+
+  @override
+  Future<void> updateExhibitLink(
+    String caseId,
+    String exhibitId,
+    String? url,
+  ) => _updateLink(
+    _case(caseId).collection('exhibits').doc(exhibitId),
+    'fileUrl',
+    url,
+  );
+
+  @override
+  Future<void> updatePacketLink(String caseId, String? url) =>
+      _updateLink(_case(caseId), 'packetUrl', url);
+
+  Future<void> _updateLink(_Document reference, String field, String? url) =>
+      _team.firestore.runTransaction((transaction) async {
+        transaction.update(reference, {field: url ?? FieldValue.delete()});
+      });
 
   Stream<CaseFile> _watchCaseFile(String id) =>
       _case(id)

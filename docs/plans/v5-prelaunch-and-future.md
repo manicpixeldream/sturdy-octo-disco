@@ -4,7 +4,7 @@
 **Purpose:** Extra iterations before a broader launch, plus longer-horizon product ideas from the original roadmap.
 
 Root roadmap: [`plan.md`](../../plan.md).  
-This absorbs the former **Later ideas** section and leaves room for pre-launch hardening after v2–v4.
+This absorbs the former **Later ideas** section and leaves room for pre-launch hardening after v2 and v3.
 
 ## Goal
 
@@ -12,18 +12,17 @@ Close gaps that block a serious school/team launch (polish, roles beyond student
 
 ## Non-goals
 
-- Not a dump of unfinished v2–v4 work — finish those plans first.
+- Not a dump of unfinished v2 and v3 work.
 - Not a second product vision; stay inside mock trial prep for student teams (and adjacent coach/judge flows listed below).
 
 ## Prerequisites
 
 - v2 persistence and Auth in place for any multi-user or role-based feature.
 - v3 device validation for anything that ships to the App Store / Play.
-- v4 LLM paths stable if a feature depends on live research or brief parsing.
 
 ## Architecture / swap-in strategy
 
-Continue the same pattern: pages → controllers → repository/service interfaces → Firebase (and Cloud Functions where AI is required). Prefer new feature folders under `lib/features/` and matching `test/` trees. Reuse core widgets and design tokens.
+Continue the same pattern: pages → controllers → repository/service interfaces → Firebase. Prefer new feature folders under `lib/features/` and matching `test/` trees. Reuse core widgets and design tokens.
 
 ## Ordered iterations (suggested; refine when scheduling)
 
@@ -52,7 +51,7 @@ Longer-horizon ideas from the original plan (schedule only after the above earns
 ## Testing notes
 
 - Widget tests for new pages; unit tests for scoring/timer math.
-- If a slice uses Firestore or Functions, extend emulator coverage from v2/v4 patterns.
+- If a slice uses Firestore, extend emulator coverage using the v2 patterns.
 - Keep golden or large-text checks when adding major layouts (especially iPad).
 
 ## Risks / ordering notes
@@ -60,4 +59,4 @@ Longer-horizon ideas from the original plan (schedule only after the above earns
 - Do not start coach/judge/timer work on mocks alone if launch needs shared data — land v2 first.
 - Timer and ballot UX should respect the same timing rules model from v0.5 / Examination Builder.
 - Avoid bloating the five-tab student shell; coach/judge may be separate entry routes or roles.
-- Bundle ID and push certs remain owned by v2/v3; v5 should not renumber application IDs casually.
+- Application IDs remain owned by v2/v3.
