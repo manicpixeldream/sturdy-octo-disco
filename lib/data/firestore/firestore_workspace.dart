@@ -350,7 +350,7 @@ class FirestoreScheduleRepository implements LiveScheduleRepository {
   Future<List<PracticeSession>> fetchSessions() => watchSessions().first;
 }
 
-class FirestoreChatRepository implements LiveChatRepository {
+class FirestoreChatRepository implements ChatFeedRepository {
   FirestoreChatRepository(this._team);
   final _Document _team;
 
@@ -376,17 +376,26 @@ class FirestoreChatRepository implements LiveChatRepository {
   }
 
   @override
-  Stream<List<ChatMessage>> watchMessages(String caseId) => _team
+  Stream<List<ChatMessage>> watchMessages(String caseId) =>
+      watchChatFeed(caseId).map((snapshot) => snapshot.messages);
+
+  @override
+  Stream<({List<ChatMessage> messages, bool fromCache})> watchChatFeed(
+    String caseId,
+  ) => _team
       .collection('chat')
       .where('caseId', isEqualTo: caseId)
       .snapshots(includeMetadataChanges: true)
       .map(
-        (snapshot) =>
-            [for (final document in snapshot.docs) ?_decodeHistory(document)]
-              ..sort((a, b) {
-                final order = a.createdAt.compareTo(b.createdAt);
-                return order == 0 ? a.id.compareTo(b.id) : order;
-              }),
+        (snapshot) => (
+          fromCache: snapshot.metadata.isFromCache,
+          messages:
+              [for (final document in snapshot.docs) ?_decodeHistory(document)]
+                ..sort((a, b) {
+                  final order = a.createdAt.compareTo(b.createdAt);
+                  return order == 0 ? a.id.compareTo(b.id) : order;
+                }),
+        ),
       );
 
   @override

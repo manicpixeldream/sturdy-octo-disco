@@ -23,6 +23,7 @@ import 'widgets/active_case_card.dart';
 import 'widgets/ask_case_card.dart';
 import 'widgets/assignment_tile.dart';
 import 'widgets/team_readiness_card.dart';
+import 'widgets/workspace_notices.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -120,6 +121,7 @@ class HomePage extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (session.sharedWorkspace) const WorkspaceNotices(),
                 const SizedBox(height: Spacing.xxl),
                 const Divider(),
                 const SizedBox(height: Spacing.lg),
