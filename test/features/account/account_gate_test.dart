@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gavel/app.dart';
+import 'package:gavel/data/mock/mock_schedule_repository.dart';
+import 'package:gavel/data/models/practice_session.dart';
 import 'package:gavel/features/account/account_gate.dart';
 import 'package:gavel/features/account/account_session.dart';
 import 'package:gavel/features/captain/mock_captain_repository.dart';
@@ -57,6 +60,62 @@ class _Session implements AccountSession {
 }
 
 void main() {
+  testWidgets('switching teams or accounts replaces workspace notices', (
+    tester,
+  ) async {
+    final session = _Session();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await session.auth.close();
+      for (final team in session.teams.values) {
+        await team.close();
+      }
+    });
+    late VoidCallback switchTeams;
+    final startsAt = DateTime.now().add(const Duration(hours: 1));
+    await tester.pumpWidget(
+      AccountGate(
+        session: session,
+        workspace: (_, _, _) => throw StateError('Expected team switcher'),
+        captainWorkspace: (account, team, cached, switcher, dashboard) {
+          switchTeams = switcher;
+          return GavelApp(
+            sharedMemberId: account.uid,
+            scheduleRepository: MockScheduleRepository([
+              PracticeSession(
+                id: 'same',
+                title: '${account.uid}/$team',
+                startsAt: startsAt,
+                durationMinutes: 30,
+                location: 'School',
+                participantIds: [account.uid],
+              ),
+            ]),
+          );
+        },
+      ),
+    );
+    Future<void> signIn(String uid, List<String> teams) async {
+      session.auth.add((uid: uid, email: '$uid@example.com', verified: true));
+      await tester.pump();
+      await tester.pump();
+      session.teams[uid]!.add((teamIds: teams, cached: false));
+      await tester.pumpAndSettle();
+    }
+
+    await signIn('tm_sofia', ['a', 'b']);
+    expect(find.text('Upcoming practice: tm_sofia/a'), findsOneWidget);
+    switchTeams();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('switch_team_b')));
+    await tester.pumpAndSettle();
+    expect(find.text('Upcoming practice: tm_sofia/a'), findsNothing);
+    expect(find.text('Upcoming practice: tm_sofia/b'), findsOneWidget);
+    await signIn('tm_other', ['b']);
+    expect(find.text('Upcoming practice: tm_sofia/b'), findsNothing);
+    expect(find.text('Upcoming practice: tm_other/b'), findsOneWidget);
+  });
+
   test('invite input accepts a code or a link without following the URL', () {
     const code = 'myTestInvite000000000000000';
     expect(parseInviteCode(code), code);

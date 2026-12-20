@@ -12,7 +12,7 @@ The slice requires no new Firestore collections, writes, or listeners. External 
 
 ## Verification before rollout
 
-- [x] Cover account and case isolation, role reassignment, practice rescheduling, and duplicate or cached chat snapshots with Flutter tests.
-- [x] Flutter analysis and 18 focused tests passed.
+- [x] Cover account, team and case isolation, role reassignment, practice rescheduling, and duplicate or cached chat snapshots with Flutter tests.
+- [x] Flutter analysis, all 286 Flutter tests, 10 emulator rules tests, Chrome Playwright and the production web build passed. See the [acceptance record](v2-acceptance.md).
 - [ ] Verify with two team accounts that notices open the expected screens, read state behaves as described, and switching accounts clears the previous account’s notices.
 - [x] Reuse the existing Firestore queries and keep notices local, with no billing requirements or new deployed services.
