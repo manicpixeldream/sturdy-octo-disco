@@ -109,6 +109,8 @@ class _AccountPageState extends State<AccountPage> {
           'wrong-password' ||
           'user-not-found' => 'Check your email and password.',
           'popup-closed-by-user' || 'cancelled-popup-request' => null,
+          'google-sign-in-failed' =>
+            'Google sign-in failed. Try again or sign in with email.',
           'popup-blocked' =>
             'Allow pop-ups for this site, then try Google sign-in again.',
           'unauthorized-domain' => 'Google sign-in is unavailable on this site. You can still sign in with email.',

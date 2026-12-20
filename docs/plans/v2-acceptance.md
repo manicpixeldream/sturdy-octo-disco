@@ -17,6 +17,13 @@ The notices implementation rebased onto main at `14ef7c9` passed Flutter analysi
 
 At `4cca61a`, Flutter doctor reported no issues. The unsigned iOS release and debug APK passed in a local checkout outside iCloud. Both artifacts use `com.manicpixeldream.gavel`. CocoaPods found no Podfile because this workspace uses Swift Package Manager. Device execution is pending.
 
+### iPhone sign-in retest
+
+- **Fail** — On iPhone 15 Pro, build `4cca61a` omitted Google sign-in. The original implementation enabled the provider only on web.
+- Added the iOS account picker and Firebase credential exchange. Analysis and 289 Flutter tests passed, including native token handoff, cancellation and missing-token handling.
+- **Pass** — Signed iOS, production web and Android debug builds succeeded. The packaged iOS client and callback matched Firebase. Xcode installed and launched the update on the iPhone 15 Pro.
+- **Pending** — On the updated iPhone build, choose Google, complete sign-in and verify the expected team opens. Sign out, cancel the Google picker and check that email sign-in remains usable.
+
 ## Seed verification
 
 On gavel-21e6a the fresh Harmon Practice team was created in one commit of 77 records. Firestore readback confirmed that the verified account owns the team and holds the captain roster role, State v. Harmon is active, and the captain is assigned a task and included in practice. The seed maps four tasks and eight practices to the captain. A second real account and live app checks are pending.

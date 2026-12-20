@@ -63,7 +63,7 @@ v1 already routes UI → controllers → **interfaces** → mocks. v2 adds imple
 
 ### Auth model
 
-- Accounts can use verified email/password or Google sign-in on the web. Google uses the same team invite and membership checks. Native apps use email/password.
+- Web and iOS support verified email/password and Google sign-in. Android uses email/password. Both Google flows use the same team invite and membership checks.
 - New clients write one request per account and team at `teamMemberships/{uid}~{teamId}`. The account can list its own requests, and captains can manage requests for their current team. An invite creates a request. A captain approves it by adding the applicant to that team’s roster. Legacy `memberships/{uid}` records continue to work during rollout, including requests created by older builds.
 - Firebase Auth and a server-confirmed membership gate the normal web, iOS, and Android entry points. Demo builds use the original Welcome flow. The shared workspace reads Firestore data. Private draft storage remains scoped to account and team in the browser.
 

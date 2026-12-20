@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 typedef Account = ({String uid, String email, bool verified});
 
@@ -75,7 +76,20 @@ class InviteUnavailable implements Exception {
 }
 
 class FirebaseAccountSession implements AccountSession {
-  FirebaseAccountSession(this._auth, this._firestore);
+  FirebaseAccountSession(
+    this._auth,
+    this._firestore, {
+    Future<String?> Function()? iosGoogleToken,
+  }) : _iosGoogleToken = iosGoogleToken ?? _authenticateGoogle;
+
+  final Future<String?> Function() _iosGoogleToken;
+  static final _googleReady = GoogleSignIn.instance.initialize();
+
+  static Future<String?> _authenticateGoogle() async {
+    await _googleReady;
+    final account = await GoogleSignIn.instance.authenticate();
+    return account.authentication.idToken;
+  }
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -142,10 +156,27 @@ class FirebaseAccountSession implements AccountSession {
   }
 
   @override
-  bool get supportsGoogleSignIn => kIsWeb;
+  bool get supportsGoogleSignIn =>
+      kIsWeb || defaultTargetPlatform == TargetPlatform.iOS;
 
   @override
   Future<void> signInWithGoogle() async {
+    if (!kIsWeb) {
+      if (!supportsGoogleSignIn) throw UnsupportedError('Google sign-in');
+      try {
+        final token = await _iosGoogleToken();
+        if (token == null || token.isEmpty) {
+          throw FirebaseAuthException(code: 'google-sign-in-failed');
+        }
+        await _auth.signInWithCredential(
+          GoogleAuthProvider.credential(idToken: token),
+        );
+      } on GoogleSignInException catch (error) {
+        if (error.code == GoogleSignInExceptionCode.canceled) return;
+        throw FirebaseAuthException(code: 'google-sign-in-failed');
+      }
+      return;
+    }
     final provider = GoogleAuthProvider()
       ..setCustomParameters({'prompt': 'select_account'});
     await _auth.signInWithPopup(provider);
