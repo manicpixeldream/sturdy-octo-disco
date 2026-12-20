@@ -11,7 +11,20 @@ import '../../../state/schedule_controller.dart';
 import '../../../state/session_controller.dart';
 
 class WorkspaceNotices extends StatelessWidget {
-  const WorkspaceNotices({super.key});
+  const WorkspaceNotices({super.key}) : _sheet = false;
+  const WorkspaceNotices._sheet() : _sheet = true;
+
+  final bool _sheet;
+
+  Future<void> _open(BuildContext context) async {
+    final route = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => const WorkspaceNotices._sheet(),
+    );
+    if (route != null && context.mounted) context.push(route);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,14 +69,43 @@ class WorkspaceNotices extends StatelessWidget {
                   notices.dismissPractice(practice.id, practice.startsAt),
             ),
     ];
+    if (_sheet) {
+      return SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            const SectionHeader(title: 'Team notices'),
+            if (items.isEmpty) const Text('You’re all caught up.'),
+            ...items,
+          ],
+        ),
+      );
+    }
     if (items.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 16),
-        const SectionHeader(title: 'Team notices'),
-        ...items,
-      ],
+    // The chat row represents every unread message.
+    final count = items.length + (unread > 0 ? unread - 1 : 0);
+    final label = count == 1 ? '1 notification' : '$count notifications';
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: FilledButton.icon(
+          key: const ValueKey('team_notifications'),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFC62828),
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+            minimumSize: const Size(48, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+          ),
+          onPressed: () => _open(context),
+          icon: const Icon(Icons.notifications_rounded, size: 20),
+          label: Text('$count', semanticsLabel: label),
+        ),
+      ),
     );
   }
 
@@ -78,7 +120,7 @@ class WorkspaceNotices extends StatelessWidget {
     key: ValueKey('notice_$key'),
     title: Text(title),
     subtitle: detail == null ? null : Text(detail),
-    onTap: () => context.push(route),
+    onTap: () => Navigator.pop(context, route),
     trailing: dismiss == null
         ? null
         : IconButton(

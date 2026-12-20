@@ -103,18 +103,87 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> openNotices() async {
+      final button = find.byKey(const ValueKey('team_notifications'));
+      expect(
+        find.descendant(of: button, matching: find.text('1')),
+        findsOneWidget,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
     await signIn('tm_sofia', ['a', 'b']);
+    await openNotices();
     expect(find.text('Upcoming practice: tm_sofia/a'), findsOneWidget);
     switchTeams();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('switch_team_b')));
     await tester.pumpAndSettle();
+    await openNotices();
     expect(find.text('Upcoming practice: tm_sofia/a'), findsNothing);
     expect(find.text('Upcoming practice: tm_sofia/b'), findsOneWidget);
     await signIn('tm_other', ['b']);
+    await openNotices();
     expect(find.text('Upcoming practice: tm_sofia/b'), findsNothing);
     expect(find.text('Upcoming practice: tm_other/b'), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey('dismiss_notice_practice_same')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('You’re all caught up.'), findsOneWidget);
+    await tester.tapAt(const Offset(400, 10));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('team_notifications')), findsNothing);
   });
+
+  testWidgets(
+    'notification count updates and a tap opens the practice agenda',
+    (tester) async {
+      final start = DateTime.now().add(const Duration(hours: 1));
+      await tester.pumpWidget(
+        GavelApp(
+          sharedMemberId: 'tm_sofia',
+          scheduleRepository: MockScheduleRepository([
+            for (final id in ['one', 'two'])
+              PracticeSession(
+                id: id,
+                title: 'Rehearsal $id',
+                startsAt: start,
+                durationMinutes: 30,
+                location: 'School',
+                participantIds: ['tm_sofia'],
+              ),
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('team_notifications'));
+      expect(
+        find.descendant(of: button, matching: find.text('2')),
+        findsOneWidget,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('dismiss_notice_practice_one')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Upcoming practice: Rehearsal one'), findsNothing);
+      await tester.tapAt(const Offset(400, 10));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: button, matching: find.text('1')),
+        findsOneWidget,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('notice_practice_two')));
+      await tester.pumpAndSettle();
+      expect(find.text('Practice agenda'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   test('invite input accepts a code or a link without following the URL', () {
     const code = 'myTestInvite000000000000000';

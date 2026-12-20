@@ -60,6 +60,7 @@ class HomePage extends StatelessWidget {
     final greeting = greetingFor(session.clock.now());
 
     return WorkspacePage(
+      actions: session.sharedWorkspace ? const [WorkspaceNotices()] : null,
       title: me == null ? 'Home' : '$greeting, ${me.firstName}',
       child: caseCtrl.loadFailed || team.loadFailed || tasks.loadFailed
           ? Center(
@@ -121,7 +122,6 @@ class HomePage extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (session.sharedWorkspace) const WorkspaceNotices(),
                 const SizedBox(height: Spacing.xxl),
                 const Divider(),
                 const SizedBox(height: Spacing.lg),

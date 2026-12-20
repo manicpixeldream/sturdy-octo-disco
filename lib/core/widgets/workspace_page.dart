@@ -7,15 +7,22 @@ class WorkspacePage extends StatelessWidget {
     required this.title,
     required this.child,
     this.leading,
+    this.actions,
   });
 
   final String title;
   final Widget child;
   final Widget? leading;
+  final List<Widget>? actions;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(leading: leading, title: Text(title), toolbarHeight: 60),
+    appBar: AppBar(
+      actions: actions,
+      leading: leading,
+      title: Text(title),
+      toolbarHeight: 60,
+    ),
     body: SafeArea(top: false, bottom: false, child: child),
   );
 }
